@@ -29,7 +29,9 @@ jobs:
           cache: gradle
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: ""
 
       - name: Install Android platform
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
@@ -53,7 +55,7 @@ jobs:
         run: cp app/build/outputs/apk/debug/app-debug.apk "Mofukey-${{ steps.version.outputs.tag }}-debug.apk"
 
       - name: Publish GitHub release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           name: Mofukey ${{ steps.version.outputs.tag }}

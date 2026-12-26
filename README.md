@@ -1,7 +1,9 @@
 # Mofukey
 
 一个基于 [Mochi Compose](https://github.com/QiuNaiIO/mochi-compose) 的 Android 空白项目。
-当前只接入主题、导航宿主、越界回弹和提示条，首页正文为空。
+当前已接入主题、导航宿主、越界回弹与四栏根标签：
+「主页、圈子、消息、我的」。其中「我的」页包含三个 Mochi 导航入口，
+其余页面正文保持为空。
 
 首个版本为 `v0.0.1`。
 
@@ -40,6 +42,7 @@ versionCode = <git rev-list --count HEAD>
 ## 代码入口
 
 - `app/src/main/java/com/mofukey/MainActivity.kt`：应用入口与空白首页
+- `app/src/main/java/com/mofukey/MofukeyApp.kt`：根标签栏与「我的」页导航
 - `app/build.gradle.kts`：Mochi 依赖、Android 配置与自动版本号
 - `app/src/main/res/values/themes.xml`：启动阶段主题
 - `.github/workflows/release.yml`：自动构建与 GitHub Release

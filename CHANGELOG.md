@@ -1,5 +1,22 @@
 # 更新记录
 
+## v0.0.3 - 2026-12-26
+
+接入 Mochi 根标签栏，并为「我的」页添加导航入口。
+
+### Added
+
+- 使用 `MochiTabScaffold` 添加「主页、圈子、消息、我的」四个底部标签；宽屏时自动切换为导航侧栏。
+- 为四个标签配置 Mochi Lucide 图标与选中态填充样式。
+- 「我的」页使用 `MochiListSection` 和 `MochiListRow` 添加「个人资料、设置、关于」三个导航入口。
+- 三个入口分别进入空白子页面，并可通过 `MochiBackButton` 返回。
+
+### Fixed
+
+- 发布工作流改用 `android-actions/setup-android@v4`，避开旧版默认安装已下线的 `tools` 包。
+- GitHub Release 动作升级到 `softprops/action-gh-release@v3`。
+- 项目提交作者改为用户 GitHub 身份，保证 GitHub 贡献图正常计入。
+
 ## v0.0.2 - 2026-12-26
 
 修复 SHA-256 仓库的自动发布流程。
