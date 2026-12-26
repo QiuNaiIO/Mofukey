@@ -68,6 +68,7 @@ val MofukeyProfile.hasMemberBadgeSlot: Boolean
 data class AuthAccount(
     val username: String,
     val passwordHash: String,
+    val accountId: String = "",
 )
 
 @Serializable
@@ -107,6 +108,45 @@ data class LocalComment(
 )
 
 @Serializable
+data class ChatAttachment(
+    val id: String,
+    val kind: ResourceKind,
+    val path: String,
+    val displayName: String,
+)
+
+@Serializable
+data class ChatMessage(
+    val id: String,
+    val text: String = "",
+    val outgoing: Boolean = false,
+    val timeLabel: String = "刚刚",
+    val attachments: List<ChatAttachment> = emptyList(),
+)
+
+object MofukeyLevels {
+    private val thresholds = listOf(0, 10, 50, 200, 500, 1000, 2000)
+
+    fun levelFor(experience: Int): Int =
+        thresholds.indexOfLast { experience >= it }.coerceAtLeast(0)
+
+    fun nextThreshold(level: Int): Int? = thresholds.getOrNull(level + 1)
+
+    fun progress(experience: Int): Float {
+        val level = levelFor(experience)
+        val current = thresholds[level]
+        val next = thresholds.getOrNull(level + 1) ?: return 1f
+        return ((experience - current).toFloat() / (next - current).toFloat()).coerceIn(0f, 1f)
+    }
+
+    fun levelRange(level: Int): IntRange {
+        val start = thresholds.getOrElse(level) { 0 }
+        val end = thresholds.getOrNull(level + 1) ?: return start..Int.MAX_VALUE
+        return start until end
+    }
+}
+
+@Serializable
 data class SocialMemory(
     val joinedBoards: Set<String> = setOf("travel"),
     val followedUsers: Set<String> = setOf("linzhixia"),
@@ -114,6 +154,14 @@ data class SocialMemory(
     val localPosts: List<LocalPost> = emptyList(),
     val notices: List<DynamicNotice> = emptyList(),
     val comments: Map<String, List<LocalComment>> = emptyMap(),
+    val experience: Int = 36,
+    val hiddenUsers: Set<String> = emptySet(),
+    val blockedUsers: Set<String> = emptySet(),
+    val uninterestedPosts: Set<String> = emptySet(),
+    val likedPosts: Set<String> = emptySet(),
+    val repostedPosts: Set<String> = emptySet(),
+    val chatMessages: Map<String, List<ChatMessage>> = emptyMap(),
+    val chatSequence: Int = 0,
     val postSequence: Int = 0,
 )
 

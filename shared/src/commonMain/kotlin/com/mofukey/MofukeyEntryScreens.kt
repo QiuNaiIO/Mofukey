@@ -77,23 +77,13 @@ internal fun MofukeySplashScreen(onFinished: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                modifier = Modifier
-                    .size(108.dp)
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                    }
-                    .clip(MochiRoundedRectangle(34.dp))
-                    .background(MochiTheme.colorScheme.primary),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "M",
-                    style = MochiTheme.textStyles.headlineLarge.prominent(),
-                    color = MochiTheme.colorScheme.onPrimary,
-                )
-            }
+            MofukeyLogo(
+                modifier = Modifier.graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                },
+                size = 116.dp,
+            )
             Spacer(Modifier.height(22.dp))
             Text(
                 text = "Mofukey",
@@ -133,6 +123,7 @@ internal fun MofukeyAuthScreen(
 ) {
     var mode by rememberSaveable { mutableStateOf(0) }
     var username by rememberSaveable { mutableStateOf("") }
+    var accountId by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var confirmPassword by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
@@ -152,19 +143,7 @@ internal fun MofukeyAuthScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(76.dp)
-                    .clip(MochiRoundedRectangle(24.dp))
-                    .background(MochiTheme.colorScheme.primary),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "M",
-                    style = MochiTheme.textStyles.headlineMedium.prominent(),
-                    color = MochiTheme.colorScheme.onPrimary,
-                )
-            }
+            MofukeyLogo(size = 82.dp)
             Spacer(Modifier.height(18.dp))
             Text(
                 text = if (registering) "创建 Mofukey 账号" else "欢迎回到 Mofukey",
@@ -214,6 +193,18 @@ internal fun MofukeyAuthScreen(
                     maxLength = 20,
                     leading = { MochiLucideIcon("user-round", size = 20.dp) },
                 )
+                if (registering) {
+                    MochiTextField(
+                        value = accountId,
+                        onValueChange = {
+                            if (it.length <= 20) accountId = it
+                            error = null
+                        },
+                        placeholder = "Mofukey ID（3–20 位，注册后可改）",
+                        maxLength = 20,
+                        leading = { MochiLucideIcon("at-sign", size = 20.dp) },
+                    )
+                }
                 MochiTextField(
                     value = password,
                     onValueChange = {
@@ -248,7 +239,7 @@ internal fun MofukeyAuthScreen(
                 MochiButton(
                     onClick = {
                         val result = if (registering) {
-                            auth.register(username, password, confirmPassword)
+                            auth.register(username, accountId, password, confirmPassword)
                         } else {
                             auth.login(username, password)
                         }

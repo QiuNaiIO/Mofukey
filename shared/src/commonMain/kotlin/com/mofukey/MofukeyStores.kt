@@ -185,6 +185,28 @@ class MofukeyProfileState(private val store: KeyValueStore) {
         store.remove(KEY_PENDING_REVIEW)
     }
 
+    /**
+     * 保留会员购买与切换逻辑，当前商店不再展示会员入口，后续由独立会员页或活动接入。
+     */
+    fun buyMembership(tier: MemberTier): Boolean {
+        val current = profile
+        if (tier.name in current.ownedMemberships) {
+            if (current.membership != tier) {
+                updateProfile { it.copy(membership = tier) }
+            }
+            return true
+        }
+        if (current.coins < tier.price) return false
+        updateProfile {
+            it.copy(
+                coins = it.coins - tier.price,
+                ownedMemberships = it.ownedMemberships + tier.name,
+                membership = tier,
+            )
+        }
+        return true
+    }
+
     fun approvePendingReview() {
         val draft = pendingReview ?: return
         avatarPath = draft.avatarPath

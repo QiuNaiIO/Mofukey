@@ -6,8 +6,17 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import kotlinx.serialization.Serializable
 
 enum class ProfileImageKind { Avatar, Cover, NameBadge }
+
+@Serializable
+enum class ResourceKind(val label: String) {
+    Voice("语音"),
+    Image("图片"),
+    Video("视频"),
+    File("文件"),
+}
 
 sealed interface ProfileImagePickResult {
     data class Picked(val path: String) : ProfileImagePickResult
@@ -15,8 +24,23 @@ sealed interface ProfileImagePickResult {
     data object Failed : ProfileImagePickResult
 }
 
+sealed interface ResourcePickResult {
+    data class Picked(
+        val kind: ResourceKind,
+        val path: String,
+        val displayName: String,
+    ) : ResourcePickResult
+
+    data object Cancelled : ResourcePickResult
+    data object Failed : ResourcePickResult
+}
+
 interface ProfileImagePicker {
     fun pick(kind: ProfileImageKind, onResult: (ProfileImagePickResult) -> Unit)
+}
+
+interface PlatformResourcePicker {
+    fun pick(kind: ResourceKind, onResult: (ResourcePickResult) -> Unit)
 }
 
 interface PlatformImages {
@@ -36,6 +60,10 @@ data class TiltAngles(val x: Float = 0f, val y: Float = 0f)
 interface PlatformTilt {
     @Composable
     fun rememberTilt(): TiltAngles
+}
+
+interface PlatformAppInfo {
+    val versionName: String
 }
 
 interface KeyValueStore {
@@ -65,12 +93,20 @@ val LocalProfileImagePicker = staticCompositionLocalOf<ProfileImagePicker> {
     error("LocalProfileImagePicker 尚未提供")
 }
 
+val LocalPlatformResourcePicker = staticCompositionLocalOf<PlatformResourcePicker> {
+    error("LocalPlatformResourcePicker 尚未提供")
+}
+
 val LocalPlatformCrypto = staticCompositionLocalOf<PlatformCrypto> {
     error("LocalPlatformCrypto 尚未提供")
 }
 
 val LocalPlatformTilt = staticCompositionLocalOf<PlatformTilt> {
     error("LocalPlatformTilt 尚未提供")
+}
+
+val LocalPlatformAppInfo = staticCompositionLocalOf<PlatformAppInfo> {
+    error("LocalPlatformAppInfo 尚未提供")
 }
 
 @Composable

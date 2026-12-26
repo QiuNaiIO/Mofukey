@@ -53,7 +53,7 @@ internal fun ShopScreen(
         item {
             MochiListSection(
                 header = "我的装扮",
-                footer = "可用金币 ${profile.coins}。金币、会员和商品均为本地演示数据；名字标志仅限会员并在编辑资料中设置。",
+                footer = "可用金币 ${profile.coins}。金币、头像框和称号为本地演示数据；会员入口已移到「更多 → 会员」。",
             ) {
                 Row(
                     modifier = Modifier
@@ -65,7 +65,7 @@ internal fun ShopScreen(
                         size = 64.dp,
                         frame = profile.frame,
                         image = avatar,
-                        imageKey = if (avatar == null) "avatar_1" else null,
+                        imageKey = if (avatar == null) "user_avatar" else null,
                         initial = profile.displayName,
                         contentDescription = "当前头像",
                     )
@@ -83,13 +83,11 @@ internal fun ShopScreen(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false),
                             )
+                            Spacer(Modifier.width(4.dp))
+                            TitleBadge(profile.title)
+                            Spacer(Modifier.width(4.dp))
                             ProfileNameBadge(profile)
-                            if (profile.membership != MemberTier.Free) {
-                                Spacer(Modifier.width(6.dp))
-                                MembershipBadge(profile.membership)
-                            }
                         }
-                        TitleBadge(profile.title)
                         Text(
                             text = profile.bio,
                             style = MochiTheme.textStyles.subhead,
@@ -98,57 +96,6 @@ internal fun ShopScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                }
-            }
-        }
-
-        item {
-            MochiListSection(header = "会员") {
-                MemberTier.entries.forEach { tier ->
-                    val owned = tier.name in profile.ownedMemberships
-                    val equipped = profile.membership == tier
-                    MochiListRow(
-                        title = tier.label,
-                        subtitle = when {
-                            equipped -> "当前会员等级"
-                            owned -> "已拥有"
-                            tier == MemberTier.Free -> "默认会员等级"
-                            else -> "需要 ${tier.price} 金币"
-                        },
-                        trailing = {
-                            MochiChip(
-                                label = when {
-                                    equipped -> "使用中"
-                                    owned -> "使用"
-                                    else -> "${tier.price} 金币"
-                                },
-                                selected = equipped,
-                                showCheck = equipped,
-                                onClick = {
-                                    when {
-                                        equipped -> onMessage("当前已是「${tier.label}」")
-                                        owned -> {
-                                            profileState.updateProfile { it.copy(membership = tier) }
-                                            onMessage("已切换为「${tier.label}」")
-                                        }
-
-                                        profile.coins >= tier.price -> {
-                                            profileState.updateProfile {
-                                                it.copy(
-                                                    coins = it.coins - tier.price,
-                                                    ownedMemberships = it.ownedMemberships + tier.name,
-                                                    membership = tier,
-                                                )
-                                            }
-                                            onMessage("已开通「${tier.label}」，现在可以在编辑资料中设置名字标志")
-                                        }
-
-                                        else -> onMessage("金币不足")
-                                    }
-                                },
-                            )
-                        },
-                    )
                 }
             }
         }
@@ -261,6 +208,7 @@ private fun ShopItemRow(
 
 @Composable
 internal fun ProfileEditScreen(
+    authState: MofukeyAuthState,
     profileState: MofukeyProfileState,
     onOpenShop: () -> Unit,
     onMessage: (String) -> Unit,
@@ -272,6 +220,7 @@ internal fun ProfileEditScreen(
 
     var nickname by rememberSaveable(profile.displayName) { mutableStateOf(profile.displayName) }
     var bio by rememberSaveable(profile.bio) { mutableStateOf(profile.bio) }
+    var accountId by rememberSaveable { mutableStateOf(authState.currentAccountId.orEmpty()) }
     var avatarPath by remember(pending, profileState.avatarPath) {
         mutableStateOf(if (pending != null) pending.avatarPath else profileState.avatarPath)
     }
@@ -307,24 +256,29 @@ internal fun ProfileEditScreen(
                                 nextBadgeImage != profile.nameBadgeImagePath
                             ))
 
-                    profileState.updateProfile {
-                        it.copy(
-                            displayName = trimmedName,
-                            bio = trimmedBio,
-                        )
-                    }
-                    if (visualChanged || pending != null) {
-                        profileState.submitReview(
-                            ProfileReviewDraft(
-                                avatarPath = avatarPath,
-                                coverPath = coverPath,
-                                badgeText = nextBadgeText,
-                                badgeImagePath = nextBadgeImage,
-                            ),
-                        )
-                        onMessage("资料已保存，头像 / 背景 / 名字标志已提交审核")
+                    val idResult = authState.changeAccountId(accountId)
+                    if (!idResult.success) {
+                        onMessage(idResult.message)
                     } else {
-                        onMessage("个人资料已保存")
+                        profileState.updateProfile {
+                            it.copy(
+                                displayName = trimmedName,
+                                bio = trimmedBio,
+                            )
+                        }
+                        if (visualChanged || pending != null) {
+                            profileState.submitReview(
+                                ProfileReviewDraft(
+                                    avatarPath = avatarPath,
+                                    coverPath = coverPath,
+                                    badgeText = nextBadgeText,
+                                    badgeImagePath = nextBadgeImage,
+                                ),
+                            )
+                            onMessage("资料已保存，头像 / 背景 / 名字标志已提交审核")
+                        } else {
+                            onMessage("个人资料已保存")
+                        }
                     }
                 },
                 enabled = nickname.trim().isNotEmpty(),
@@ -377,6 +331,7 @@ internal fun ProfileEditScreen(
                             size = 68.dp,
                             frame = profile.frame,
                             image = avatarImage,
+                            imageKey = if (avatarImage == null) "user_avatar" else null,
                             initial = nickname,
                             contentDescription = "头像预览",
                         )
@@ -390,6 +345,8 @@ internal fun ProfileEditScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
+                                Spacer(Modifier.width(4.dp))
+                                TitleBadge(profile.title)
                                 if (member) {
                                     Spacer(Modifier.width(4.dp))
                                     when {
@@ -409,12 +366,34 @@ internal fun ProfileEditScreen(
                                     }
                                 }
                             }
-                            if (profile.membership != MemberTier.Free) {
-                                MembershipBadge(profile.membership)
-                            }
-                            TitleBadge(profile.title)
+                            Text(
+                                text = "@${accountId.ifBlank { "id" }}",
+                                style = MochiTheme.textStyles.footnote,
+                                color = MochiTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
+                }
+            }
+        }
+
+        item {
+            MochiListSection(
+                header = "Mofukey ID",
+                footer = "注册后可修改，所有账号不能重复；ID 会显示在个人主页名字下方，不会出现在动态卡片上。",
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = MochiListDefaults.RowPadding, vertical = 14.dp),
+                ) {
+                    MochiTextField(
+                        value = accountId,
+                        onValueChange = { if (it.length <= 20) accountId = it },
+                        placeholder = "3–20 位文字、数字或下划线",
+                        maxLength = 20,
+                        singleLine = true,
+                    )
                 }
             }
         }

@@ -32,16 +32,20 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
 import ui.feice.mochi.basic.MochiSwitch
+import ui.feice.mochi.basic.MochiAvatarButton
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.list.MochiListCard
 import ui.feice.mochi.list.MochiListDefaults
+import ui.feice.mochi.list.MochiListLeadingStyle
 import ui.feice.mochi.list.MochiListPickerRow
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
@@ -50,6 +54,7 @@ import ui.feice.mochi.navigation.MochiBackButton
 import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
 import ui.feice.mochi.picker.MochiColorWell
 import ui.feice.mochi.picker.MochiSeedPalette
+import ui.feice.mochi.shape.MochiCapsule
 import ui.feice.mochi.theme.MochiGlassStyle
 import ui.feice.mochi.theme.MochiGraphicsLevel
 import ui.feice.mochi.theme.MochiTheme
@@ -69,8 +74,10 @@ private val TabLabelLabels = persistentListOf("完整标签", "仅选中文字",
 internal fun MeScreen(
     profileState: MofukeyProfileState,
     socialState: MofukeySocialState,
+    authState: MofukeyAuthState,
     onOpenTheme: () -> Unit,
     onOpenShop: () -> Unit,
+    onOpenMembership: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAbout: () -> Unit,
 ) {
@@ -88,7 +95,11 @@ internal fun MeScreen(
             )
         }
         item {
-            ProfileSummary(profile)
+            ProfileSummary(
+                profile = profile,
+                accountId = authState.currentAccountId,
+                experience = socialState.memory.experience,
+            )
         }
         item {
             ProfileStatsCard(
@@ -97,7 +108,25 @@ internal fun MeScreen(
             )
         }
         item {
-            MochiListSection(header = "导航") {
+            UserLevelCard(experience = socialState.memory.experience)
+        }
+        item {
+            Text(
+                text = "更多",
+                style = MochiTheme.textStyles.headlineSmall.prominent(),
+                color = MochiTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
+        item {
+            MochiListSection(header = "会员与装扮") {
+                MochiListRow(
+                    title = "会员",
+                    subtitle = "会员状态与权益",
+                    leading = { MochiLucideIcon("crown") },
+                    chevron = true,
+                    onClick = onOpenMembership,
+                )
                 MochiListRow(
                     title = "主题",
                     subtitle = "颜色、液态玻璃与图形效果",
@@ -107,11 +136,15 @@ internal fun MeScreen(
                 )
                 MochiListRow(
                     title = "商店",
-                    subtitle = "头像框、称号与会员",
+                    subtitle = "头像框与称号",
                     leading = { MochiLucideIcon("gem") },
                     chevron = true,
                     onClick = onOpenShop,
                 )
+            }
+        }
+        item {
+            MochiListSection(header = "应用") {
                 MochiListRow(
                     title = "设置",
                     subtitle = "编辑资料、账号与审核",
@@ -121,7 +154,7 @@ internal fun MeScreen(
                 )
                 MochiListRow(
                     title = "关于",
-                    subtitle = "项目介绍与人员名单",
+                    subtitle = "项目介绍与开源鸣谢",
                     leading = { MochiLucideIcon("info") },
                     chevron = true,
                     onClick = onOpenAbout,
@@ -168,7 +201,7 @@ private fun ProfileHeader(
         Box(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .offset(x = 0.dp, y = 112.dp)
+                .offset(x = 12.dp, y = 112.dp)
                 .size(104.dp)
                 .clip(CircleShape)
                 .background(MochiTheme.colorScheme.background)
@@ -179,6 +212,7 @@ private fun ProfileHeader(
                 size = 96.dp,
                 frame = frame,
                 image = avatar,
+                imageKey = if (avatar == null) "user_avatar" else null,
                 initial = initial,
                 contentDescription = "我的头像",
             )
@@ -187,7 +221,11 @@ private fun ProfileHeader(
 }
 
 @Composable
-private fun ProfileSummary(profile: MofukeyProfile) {
+private fun ProfileSummary(
+    profile: MofukeyProfile,
+    accountId: String?,
+    experience: Int,
+) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -200,6 +238,8 @@ private fun ProfileSummary(profile: MofukeyProfile) {
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
+            Spacer(Modifier.width(4.dp))
+            TitleBadge(profile.title)
             if (
                 profile.hasMemberBadgeSlot &&
                 (profile.nameBadgeText.isNotBlank() || profile.nameBadgeImagePath != null)
@@ -207,13 +247,19 @@ private fun ProfileSummary(profile: MofukeyProfile) {
                 Spacer(Modifier.width(4.dp))
                 ProfileNameBadge(profile)
             }
+            Spacer(Modifier.width(4.dp))
+            LevelBadge(MofukeyLevels.levelFor(experience))
             if (profile.membership != MemberTier.Free) {
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(4.dp))
                 MembershipBadge(profile.membership)
             }
         }
-        Spacer(Modifier.height(6.dp))
-        TitleBadge(profile.title)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "@${accountId?.takeIf { it.isNotBlank() } ?: "mofukey"}",
+            style = MochiTheme.textStyles.footnote,
+            color = MochiTheme.colorScheme.onSurfaceVariant,
+        )
         Spacer(Modifier.height(8.dp))
         Text(
             text = profile.bio,
@@ -292,6 +338,7 @@ internal fun DefaultCoverArt() {
 internal fun SettingsScreen(
     profileState: MofukeyProfileState,
     auth: MofukeyAuthState,
+    socialState: MofukeySocialState,
     onOpenProfileEdit: () -> Unit,
     onOpenAbout: () -> Unit,
     onMessage: (String) -> Unit,
@@ -321,7 +368,10 @@ internal fun SettingsScreen(
             ) {
                 MochiListRow(
                     title = "当前账号",
-                    value = auth.currentUsername ?: "未登录",
+                    value = listOfNotNull(
+                        auth.currentUsername ?: "未登录",
+                        auth.currentAccountId?.let { "@$it" },
+                    ).joinToString(" · "),
                 )
                 MochiListRow(
                     title = "退出登录",
@@ -331,10 +381,27 @@ internal fun SettingsScreen(
             }
         }
         item {
+            MochiListSection(
+                header = "内容偏好",
+                footer = "隐藏、屏蔽和「不感兴趣」会保存在本机，可在这里恢复。",
+            ) {
+                MochiListRow(
+                    title = "恢复隐藏和屏蔽的内容",
+                    subtitle = "${socialState.memory.hiddenUsers.size} 个隐藏账号 · ${socialState.memory.blockedUsers.size} 个屏蔽账号",
+                    leading = { MochiLucideIcon("eye") },
+                    chevron = true,
+                    onClick = {
+                        socialState.clearContentPreferences()
+                        onMessage("已恢复隐藏、屏蔽和不再感兴趣的动态")
+                    },
+                )
+            }
+        }
+        item {
             MochiListSection(header = "关于") {
                 MochiListRow(
                     title = "关于 Mofukey",
-                    subtitle = "项目介绍与人员名单",
+                    subtitle = "项目介绍与开源鸣谢",
                     leading = { MochiLucideIcon("info") },
                     chevron = true,
                     onClick = onOpenAbout,
@@ -736,153 +803,143 @@ internal fun ThemeScreen(
 
 @Composable
 internal fun AboutScreen() {
+    val version = LocalPlatformAppInfo.current.versionName
+    val uriHandler = LocalUriHandler.current
+    val open: (String) -> Unit = { url ->
+        runCatching { uriHandler.openUri(url) }
+    }
     MochiLazyCompactTitleScaffold(
         title = "关于",
         navigationIcon = { MochiBackButton() },
+        contentSpacing = 16.dp,
     ) {
         item {
-            MochiListSection(
-                header = "项目介绍",
-                footer = "项目仓库：github.com/QiuNaiIO/Mofukey",
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp, bottom = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Column(
+                MofukeyLogo(size = 136.dp, contentDescription = "Mofukey 项目 logo")
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "Mofukey",
+                    style = MochiTheme.textStyles.largeTitle,
+                    color = MochiTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "记录动态，收藏每一次认真聊天",
+                    style = MochiTheme.textStyles.subhead.copy(textAlign = TextAlign.Center),
+                    color = MochiTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = MochiListDefaults.RowPadding, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                        .padding(top = 12.dp)
+                        .clip(MochiCapsule)
+                        .background(MochiTheme.colorScheme.surfaceContainerHigh)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
                 ) {
                     Text(
-                        text = "Mofukey",
-                        style = MochiTheme.textStyles.largeTitle,
-                        color = MochiTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = "一个基于 Mochi Compose 构建的移动端社区客户端。" +
-                            "当前已接入主页、圈子、消息、我的四栏导航，" +
-                            "提供 Markdown 动态、轮播、圈子板块、动态与聊天提醒，" +
-                            "并支持注册登录、主题配色、液态玻璃、会员装扮、资料审核和本机记忆。",
-                        style = MochiTheme.textStyles.body,
+                        text = if (version.isBlank()) "测试版" else "v$version",
+                        style = MochiTheme.textStyles.labelSmall,
                         color = MochiTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
         }
         item {
-            StaffTiltCard()
-        }
-    }
-}
-
-@Composable
-private fun StaffTiltCard() {
-    val tilt = LocalPlatformTilt.current.rememberTilt()
-    val tertiaryContainer = MochiTheme.colorScheme.tertiaryContainer
-    MochiListCard(
-        showDividers = false,
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                rotationX = -tilt.y * 10f
-                rotationY = tilt.x * 10f
-                cameraDistance = 12f * density
-                transformOrigin = TransformOrigin.Center
-            },
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MochiTheme.colorScheme.primaryContainer),
-        ) {
-            Canvas(Modifier.matchParentSize()) {
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.16f),
-                    radius = size.minDimension * 0.42f,
-                    center = Offset(size.width * 0.92f, size.height * 0.08f),
+            val developerAvatar = LocalPlatformImages.current.rememberSampleImage("user_avatar")
+            MochiListSection(
+                header = "开发者",
+                footer = "Mofukey 由秋奈独立开发维护。",
+            ) {
+                MochiListRow(
+                    title = "秋奈",
+                    subtitle = "Mofukey 作者（QiuNaiIO）",
+                    leadingStyle = MochiListLeadingStyle.Tile,
+                    leading = {
+                        MochiAvatarButton(
+                            onClick = { open("https://github.com/QiuNaiIO") },
+                            size = 48.dp,
+                        ) {
+                            if (developerAvatar != null) {
+                                Image(
+                                    bitmap = developerAvatar,
+                                    contentDescription = "秋奈的头像",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.matchParentSize(),
+                                )
+                            } else {
+                                Text(
+                                    text = "秋",
+                                    style = MochiTheme.textStyles.navTitle.prominent(),
+                                )
+                            }
+                        }
+                    },
                 )
-                drawCircle(
-                    color = tertiaryContainer.copy(alpha = 0.72f),
-                    radius = size.minDimension * 0.32f,
-                    center = Offset(size.width * 0.06f, size.height * 0.98f),
+                MochiListRow(
+                    title = "GitHub",
+                    subtitle = "QiuNaiIO",
+                    leading = { MochiLucideIcon("github") },
+                    chevron = true,
+                    onClick = { open("https://github.com/QiuNaiIO") },
                 )
             }
-            Column(
+        }
+        item {
+            MochiListSection(header = "项目") {
+                MochiListRow(
+                    title = "Mofukey 仓库",
+                    subtitle = "github.com/QiuNaiIO/Mofukey",
+                    leading = { MochiLucideIcon("folder") },
+                    chevron = true,
+                    onClick = { open("https://github.com/QiuNaiIO/Mofukey") },
+                )
+                MochiListRow(
+                    title = "Mochi Compose",
+                    subtitle = "github.com/feice11/mochi-compose",
+                    leading = { MochiLucideIcon("palette") },
+                    chevron = true,
+                    onClick = { open("https://github.com/feice11/mochi-compose") },
+                )
+            }
+        }
+        item {
+            MochiListSection(header = "鸣谢") {
+                MochiListRow(
+                    title = "Mochi Compose",
+                    subtitle = "界面组件与交互",
+                    leading = { MochiLucideIcon("layout-grid") },
+                )
+                MochiListRow(
+                    title = "Jetpack Compose / Compose Multiplatform",
+                    subtitle = "Android 与桌面共享界面",
+                    leading = { MochiLucideIcon("layers") },
+                )
+                MochiListRow(
+                    title = "Lucide",
+                    subtitle = "矢量图标",
+                    leading = { MochiLucideIcon("sparkles") },
+                )
+                MochiListRow(
+                    title = "kotlinx.serialization",
+                    subtitle = "本机状态与记忆持久化",
+                    leading = { MochiLucideIcon("database") },
+                )
+            }
+        }
+        item {
+            Text(
+                text = "由秋奈开发 · 记录动态，也收藏每一次认真聊天",
+                style = MochiTheme.textStyles.footnote.copy(textAlign = TextAlign.Center),
+                color = MochiTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(
-                    text = "人员名单",
-                    style = MochiTheme.textStyles.headlineSmall.prominent(),
-                    color = MochiTheme.colorScheme.onPrimaryContainer,
-                )
-                Text(
-                    text = "转动手机，开发团队卡片会跟随方向倾斜。",
-                    style = MochiTheme.textStyles.footnote,
-                    color = MochiTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f),
-                )
-                Spacer(Modifier.height(14.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    DeveloperPortrait(
-                        name = "秋奈",
-                        role = "发起与开发",
-                        avatarKey = "avatar_1",
-                        frame = AvatarFrame.Gold,
-                    )
-                    DeveloperPortrait(
-                        name = "Mochi Compose",
-                        role = "组件与设计",
-                        avatarKey = "avatar_2",
-                        frame = AvatarFrame.Ocean,
-                    )
-                    DeveloperPortrait(
-                        name = "Lucide",
-                        role = "图标支持",
-                        avatarKey = "avatar_3",
-                        frame = AvatarFrame.Sakura,
-                    )
-                }
-            }
+                    .padding(top = 4.dp, bottom = 12.dp),
+            )
         }
-    }
-}
-
-@Composable
-private fun DeveloperPortrait(
-    name: String,
-    role: String,
-    avatarKey: String,
-    frame: AvatarFrame,
-) {
-    Column(
-        modifier = Modifier.width(104.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        MofukeyAvatar(
-            size = 66.dp,
-            frame = frame,
-            imageKey = avatarKey,
-            initial = name,
-            contentDescription = "$name 的原型头像",
-        )
-        Text(
-            text = name,
-            style = MochiTheme.textStyles.navTitle.prominent(),
-            color = MochiTheme.colorScheme.onPrimaryContainer,
-            maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-        )
-        Text(
-            text = role,
-            style = MochiTheme.textStyles.footnote,
-            color = MochiTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f),
-            maxLines = 1,
-        )
     }
 }
 

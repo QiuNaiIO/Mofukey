@@ -2,6 +2,7 @@ package com.mofukey
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.provider.OpenableColumns
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
@@ -87,6 +88,8 @@ class AndroidPlatformImages(private val context: Context) : PlatformImages {
                     "post_4" -> R.drawable.post_4
                     "post_5" -> R.drawable.post_5
                     "post_video" -> R.drawable.post_video
+                    "app_logo" -> R.drawable.app_logo
+                    "user_avatar" -> R.drawable.user_avatar
                     else -> null
                 }
                 res?.let { BitmapFactory.decodeResource(context.resources, it)?.asImageBitmap() }
@@ -113,6 +116,13 @@ class AndroidCrypto : PlatformCrypto {
         MessageDigest.getInstance("SHA-256")
             .digest(value.encodeToByteArray())
             .joinToString("") { byte -> ((byte.toInt() and 0xFF) + 0x100).toString(16).substring(1) }
+}
+
+class AndroidAppInfo(private val context: Context) : PlatformAppInfo {
+    override val versionName: String
+        get() = runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+        }.getOrDefault("")
 }
 
 class AndroidTilt(private val context: Context) : PlatformTilt {
@@ -200,12 +210,101 @@ fun rememberAndroidProfileImagePicker(): ProfileImagePicker {
     }
 }
 
+@Composable
+fun rememberAndroidResourcePicker(): PlatformResourcePicker {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val pending = remember { mutableStateOf<Pair<ResourceKind, (ResourcePickResult) -> Unit>?>(null) }
+
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val request = pending.value
+        pending.value = null
+        if (request == null) return@rememberLauncherForActivityResult
+        if (uri == null) {
+            request.second(ResourcePickResult.Cancelled)
+            return@rememberLauncherForActivityResult
+        }
+        scope.launch {
+            val destination = resourceFile(context, request.first)
+            val saved = importResource(context, uri, destination)
+            if (saved) {
+                request.second(
+                    ResourcePickResult.Picked(
+                        kind = request.first,
+                        path = destination.absolutePath,
+                        displayName = resourceDisplayName(context, uri, request.first),
+                    ),
+                )
+            } else {
+                request.second(ResourcePickResult.Failed)
+            }
+        }
+    }
+
+    return remember(launcher) {
+        object : PlatformResourcePicker {
+            override fun pick(kind: ResourceKind, onResult: (ResourcePickResult) -> Unit) {
+                pending.value = kind to onResult
+                launcher.launch(
+                    when (kind) {
+                        ResourceKind.Voice -> arrayOf("audio/*")
+                        ResourceKind.Image -> arrayOf("image/*")
+                        ResourceKind.Video -> arrayOf("video/*")
+                        ResourceKind.File -> arrayOf("*/*")
+                    },
+                )
+            }
+        }
+    }
+}
+
 private const val AvatarFileName = "avatar.jpg"
 private const val CoverFileName = "cover.jpg"
 private const val BadgeFileName = "badge.jpg"
 private const val AvatarMaxDimension = 640
 private const val CoverMaxDimension = 1600
 private const val BadgeMaxDimension = 128
+
+private fun resourceFile(context: Context, kind: ResourceKind): File {
+    val extension = when (kind) {
+        ResourceKind.Voice -> "audio"
+        ResourceKind.Image -> "jpg"
+        ResourceKind.Video -> "mp4"
+        ResourceKind.File -> "bin"
+    }
+    return File(context.filesDir, "resources/${kind.name.lowercase()}_${System.currentTimeMillis()}.$extension")
+        .also { it.parentFile?.mkdirs() }
+}
+
+private suspend fun importResource(
+    context: Context,
+    uri: android.net.Uri,
+    destination: File,
+): Boolean = withContext(Dispatchers.IO) {
+    runCatching {
+        val input = context.contentResolver.openInputStream(uri) ?: return@runCatching false
+        input.use { source ->
+            destination.outputStream().use { target -> source.copyTo(target) }
+        }
+        true
+    }.getOrDefault(false)
+}
+
+private fun resourceDisplayName(context: Context, uri: android.net.Uri, kind: ResourceKind): String {
+    var name: String? = null
+    runCatching {
+        context.contentResolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null,
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) name = cursor.getString(0)
+        }
+    }
+    return name?.takeIf { it.isNotBlank() } ?: "${kind.label}资源"
+}
 
 private fun profileImageFile(context: Context, name: String): File =
     File(context.filesDir, "profile/$name").also { it.parentFile?.mkdirs() }

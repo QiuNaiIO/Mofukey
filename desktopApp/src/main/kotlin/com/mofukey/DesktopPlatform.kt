@@ -84,7 +84,9 @@ class DesktopPlatformImages : PlatformImages {
     @Composable
     override fun rememberSampleImage(key: String): ImageBitmap? = remember(key) {
         runCatching {
-            val stream = DesktopPlatformImages::class.java.classLoader.getResourceAsStream("images/$key.jpg")
+            val loader = DesktopPlatformImages::class.java.classLoader
+            val stream = loader.getResourceAsStream("images/$key.jpg")
+                ?: loader.getResourceAsStream("images/$key.png")
                 ?: return@runCatching null
             Image.makeFromEncoded(stream.use { it.readBytes() }).toComposeImageBitmap()
         }.getOrNull()
@@ -169,11 +171,62 @@ class DesktopProfileImagePicker : ProfileImagePicker {
         File(System.getProperty("user.home"), ".mofukey")
 }
 
+class DesktopResourcePicker : PlatformResourcePicker {
+    override fun pick(kind: ResourceKind, onResult: (ResourcePickResult) -> Unit) {
+        try {
+            val dialog = FileDialog(null as Frame?, "选择${kind.label}", FileDialog.LOAD)
+            dialog.setFilenameFilter { _, name -> allowed(kind, name) }
+            dialog.isVisible = true
+            val name = dialog.file
+            val directory = dialog.directory
+            if (name == null || directory == null) {
+                onResult(ResourcePickResult.Cancelled)
+                return
+            }
+            val source = File(directory, name)
+            val extension = source.extension.takeIf { it.isNotBlank() } ?: "bin"
+            val destination = File(dataDirectory(), "resources/${kind.name.lowercase()}_${System.currentTimeMillis()}.$extension")
+            destination.parentFile?.mkdirs()
+            source.inputStream().use { input ->
+                destination.outputStream().use { output -> input.copyTo(output) }
+            }
+            onResult(ResourcePickResult.Picked(kind, destination.absolutePath, source.name))
+        } catch (_: Throwable) {
+            onResult(ResourcePickResult.Failed)
+        }
+    }
+
+    private fun allowed(kind: ResourceKind, name: String): Boolean {
+        if (kind == ResourceKind.File) return true
+        val lower = name.lowercase()
+        return when (kind) {
+            ResourceKind.Image -> lower.endsWith(".jpg") || lower.endsWith(".jpeg") ||
+                lower.endsWith(".png") || lower.endsWith(".webp") || lower.endsWith(".bmp")
+
+            ResourceKind.Video -> lower.endsWith(".mp4") || lower.endsWith(".mov") ||
+                lower.endsWith(".mkv") || lower.endsWith(".webm")
+
+            ResourceKind.Voice -> lower.endsWith(".mp3") || lower.endsWith(".wav") ||
+                lower.endsWith(".m4a") || lower.endsWith(".ogg") || lower.endsWith(".aac")
+
+            ResourceKind.File -> true
+        }
+    }
+
+    private fun dataDirectory(): File =
+        File(System.getProperty("user.home"), ".mofukey")
+}
+
 class DesktopCrypto : PlatformCrypto {
     override fun sha256(value: String): String =
         MessageDigest.getInstance("SHA-256")
             .digest(value.encodeToByteArray())
             .joinToString("") { byte -> ((byte.toInt() and 0xFF) + 0x100).toString(16).substring(1) }
+}
+
+class DesktopAppInfo : PlatformAppInfo {
+    override val versionName: String
+        get() = System.getProperty("mofukey.version") ?: "0.0.0"
 }
 
 class DesktopTilt : PlatformTilt {

@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.shape.MochiCapsule
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.prominent
 
@@ -178,6 +179,71 @@ internal fun SocialAvatar(
         initial = user.name,
         contentDescription = contentDescription,
     )
+}
+
+@Composable
+internal fun MofukeyLogo(
+    modifier: Modifier = Modifier,
+    size: Dp = 108.dp,
+    contentDescription: String = "Mofukey 项目 logo",
+) {
+    val logoImage = LocalPlatformImages.current.rememberSampleImage("app_logo")
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(MochiRoundedRectangle(size * 0.26f))
+            .background(MochiTheme.colorScheme.primary)
+            .semantics { this.contentDescription = contentDescription },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (logoImage != null) {
+            Image(
+                bitmap = logoImage,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(size * 0.08f),
+            )
+        } else {
+            Text(
+                text = "M",
+                style = MochiTheme.textStyles.headlineLarge.prominent(),
+                color = MochiTheme.colorScheme.onPrimary,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun LevelBadge(level: Int, modifier: Modifier = Modifier) {
+    val color = when (level) {
+        0, 1 -> Color(0xFF8A8F98)
+        2 -> Color(0xFF3BA55D)
+        3 -> Color(0xFF3888D8)
+        4 -> Color(0xFFE3A018)
+        5 -> Color(0xFFE26A2B)
+        else -> Color(0xFFD64545)
+    }
+    Box(
+        modifier = modifier
+            .clip(MochiCapsule)
+            .background(color)
+            .padding(horizontal = 6.dp, vertical = 1.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "LV$level",
+            style = MochiTheme.textStyles.labelSmall,
+            color = Color.White,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+internal fun UserLevelBadge(experience: Int, modifier: Modifier = Modifier) {
+    LevelBadge(MofukeyLevels.levelFor(experience), modifier)
 }
 
 @Composable

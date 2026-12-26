@@ -2,6 +2,7 @@ package com.mofukey
 
 data class SocialUser(
     val id: String,
+    val handle: String = "",
     val name: String,
     val avatarKey: String? = null,
     val avatarPath: String? = null,
@@ -11,6 +12,9 @@ data class SocialUser(
     val badgeText: String? = null,
     val badgeImagePath: String? = null,
     val title: String? = null,
+    val bio: String = "",
+    val experience: Int = 0,
+    val followers: Int = 0,
 )
 
 data class BannerInfo(
@@ -51,32 +55,44 @@ data class ConversationInfo(
 
 internal val LinZhixia = SocialUser(
     id = "linzhixia",
+    handle = "linzhixia",
     name = "林知夏",
     avatarKey = "avatar_1",
     frame = AvatarFrame.Ocean,
     membership = MemberTier.Annual,
     nameMark = NameMark.Moon,
     title = "城市漫游者",
+    bio = "喜欢城市漫游、海边和把日常拍成故事。",
+    experience = 1280,
+    followers = 2380,
 )
 
 internal val ZhouYuan = SocialUser(
     id = "zhouyuan",
+    handle = "zhouyuan",
     name = "周予安",
     avatarKey = "avatar_2",
     frame = AvatarFrame.Gold,
     membership = MemberTier.Monthly,
     nameMark = NameMark.Paw,
     title = "故事收藏家",
+    bio = "水边的木栈道、旧相机，还有慢慢发生的故事。",
+    experience = 420,
+    followers = 1360,
 )
 
 internal val MochiOfficial = SocialUser(
     id = "mochi",
+    handle = "mochi",
     name = "Mochi 编辑部",
     avatarKey = "avatar_3",
     frame = AvatarFrame.Neon,
     membership = MemberTier.Annual,
     nameMark = NameMark.Star,
     title = "官方账号",
+    bio = "Mofukey 官方更新与社区公告。",
+    experience = 2860,
+    followers = 12600,
 )
 
 internal val SampleUsers = listOf(LinZhixia, ZhouYuan, MochiOfficial)
@@ -213,8 +229,28 @@ internal val Conversations = listOf(
     ),
 )
 
-internal fun MofukeyProfile.toSocialUser(avatarPath: String?): SocialUser = SocialUser(
+internal val DefaultChatMessages: Map<String, List<ChatMessage>> = mapOf(
+    "linzhixia" to listOf(
+        ChatMessage(id = "chat-lin-1", text = "今晚的风很适合散步。", timeLabel = "21:10"),
+        ChatMessage(id = "chat-lin-2", text = "要不要一起去看看？", timeLabel = "21:12"),
+        ChatMessage(id = "chat-lin-3", text = "好呀，等我把手头的事忙完。", outgoing = true, timeLabel = "21:18"),
+    ),
+    "zhouyuan" to listOf(
+        ChatMessage(id = "chat-zhou-1", text = "照片收到了，超喜欢！", timeLabel = "20:40"),
+        ChatMessage(id = "chat-zhou-2", text = "下次再给我留一张。", outgoing = true, timeLabel = "20:42"),
+    ),
+    "mochi" to listOf(
+        ChatMessage(id = "chat-mochi-1", text = "欢迎加入 Mofukey，去看看新的主题吧。", timeLabel = "昨天"),
+    ),
+)
+
+internal fun MofukeyProfile.toSocialUser(
+    avatarPath: String?,
+    handle: String = "",
+    experience: Int = 0,
+): SocialUser = SocialUser(
     id = "me",
+    handle = handle,
     name = displayName,
     avatarPath = avatarPath,
     frame = frame,
@@ -223,11 +259,17 @@ internal fun MofukeyProfile.toSocialUser(avatarPath: String?): SocialUser = Soci
     badgeText = nameBadgeText.takeIf { hasMemberBadgeSlot && nameBadgeText.isNotBlank() },
     badgeImagePath = nameBadgeImagePath.takeIf { hasMemberBadgeSlot && !nameBadgeImagePath.isNullOrBlank() },
     title = title,
+    bio = bio,
+    experience = experience,
 )
 
-internal fun LocalPost.toFeedPost(profile: MofukeyProfile, avatarPath: String?): FeedPost = FeedPost(
+internal fun LocalPost.toFeedPost(
+    profile: MofukeyProfile,
+    avatarPath: String?,
+    experience: Int,
+): FeedPost = FeedPost(
     id = id,
-    user = profile.toSocialUser(avatarPath),
+    user = profile.toSocialUser(avatarPath, experience = experience),
     boardId = boardId,
     time = timeLabel,
     text = text,

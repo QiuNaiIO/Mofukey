@@ -19,14 +19,18 @@ fun main() = application {
         }
         val images = remember { DesktopPlatformImages() }
         val imagePicker = remember { DesktopProfileImagePicker() }
+        val resourcePicker = remember { DesktopResourcePicker() }
         val crypto = remember { DesktopCrypto() }
         val tilt = remember { DesktopTilt() }
+        val appInfo = remember { DesktopAppInfo() }
         CompositionLocalProvider(
             LocalKeyValueStore provides store,
             LocalPlatformImages provides images,
             LocalProfileImagePicker provides imagePicker,
+            LocalPlatformResourcePicker provides resourcePicker,
             LocalPlatformCrypto provides crypto,
             LocalPlatformTilt provides tilt,
+            LocalPlatformAppInfo provides appInfo,
         ) {
             MofukeyApp()
         }

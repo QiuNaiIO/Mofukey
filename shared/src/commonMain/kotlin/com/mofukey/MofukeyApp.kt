@@ -39,10 +39,13 @@ private const val ShopRoute = "me/shop"
 private const val SettingsRoute = "me/settings"
 private const val ProfileEditRoute = "me/profile/edit"
 private const val AboutRoute = "me/about"
+private const val MembershipRoute = "me/membership"
+private const val OfficialMessagesRoute = "messages/official"
 private const val ComposeRoute = "compose"
 private const val BoardPrefix = "board/"
 private const val BoardComposePrefix = "compose/"
 private const val ChatPrefix = "chat/"
+private const val UserPrefix = "user/"
 
 @Composable
 fun MofukeyApp() {
@@ -106,6 +109,7 @@ private fun MofukeyMain(
             route == SettingsRoute -> SettingsScreen(
                 profileState = state.profile,
                 auth = state.auth,
+                socialState = state.social,
                 onOpenProfileEdit = { nav.push(ProfileEditRoute) },
                 onOpenAbout = { nav.push(AboutRoute) },
                 onMessage = { toast.show(it) },
@@ -113,12 +117,23 @@ private fun MofukeyMain(
             )
 
             route == ProfileEditRoute -> ProfileEditScreen(
+                authState = state.auth,
                 profileState = state.profile,
                 onOpenShop = { nav.push(ShopRoute) },
                 onMessage = { toast.show(it) },
             )
 
             route == AboutRoute -> AboutScreen()
+
+            route == MembershipRoute -> MembershipScreen(
+                profileState = state.profile,
+                onMessage = { toast.show(it) },
+            )
+
+            route == OfficialMessagesRoute -> OfficialMessagesScreen(
+                state = state,
+                onMessage = { toast.show(it) },
+            )
 
             route == ComposeRoute -> PostComposerScreen(
                 socialState = state.social,
@@ -145,13 +160,28 @@ private fun MofukeyMain(
                     boardId = boardId,
                     state = state,
                     onOpenComposer = { nav.push("$BoardComposePrefix$boardId") },
+                    onOpenProfile = { nav.push("$UserPrefix$it") },
                     onMessage = { toast.show(it) },
                 )
             }
 
             route.startsWith(ChatPrefix) -> {
                 val userId = route.removePrefix(ChatPrefix)
-                ChatDetailScreen(userId = userId)
+                ChatDetailScreen(
+                    userId = userId,
+                    state = state,
+                    onMessage = { toast.show(it) },
+                )
+            }
+
+            route.startsWith(UserPrefix) -> {
+                val userId = route.removePrefix(UserPrefix)
+                UserProfileScreen(
+                    userId = userId,
+                    state = state,
+                    onOpenChat = { nav.push("$ChatPrefix$it") },
+                    onMessage = { toast.show(it) },
+                )
             }
         }
     }
@@ -213,7 +243,8 @@ private fun MofukeyTabs(
             0 -> HomeScreen(
                 state = state,
                 onCreatePost = { onOpen(ComposeRoute) },
-                onOpenMessages = { tabState.select(2) },
+                onOpenOfficialMessages = { onOpen(OfficialMessagesRoute) },
+                onOpenProfile = { onOpen("$UserPrefix$it") },
                 onMessage = onMessage,
             )
 
@@ -232,8 +263,10 @@ private fun MofukeyTabs(
             else -> MeScreen(
                 profileState = state.profile,
                 socialState = state.social,
+                authState = state.auth,
                 onOpenTheme = { onOpen(ThemeRoute) },
                 onOpenShop = { onOpen(ShopRoute) },
+                onOpenMembership = { onOpen(MembershipRoute) },
                 onOpenSettings = { onOpen(SettingsRoute) },
                 onOpenAbout = { onOpen(AboutRoute) },
             )

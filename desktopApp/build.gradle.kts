@@ -1,3 +1,4 @@
+import java.io.File
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -37,6 +38,7 @@ dependencies {
 compose.desktop {
     application {
         mainClass = "com.mofukey.DesktopMainKt"
+        jvmArgs += listOf("-Dmofukey.version=${desktopVersionName(rootDir)}")
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "Mofukey"
@@ -44,4 +46,17 @@ compose.desktop {
             description = "Mofukey"
         }
     }
+}
+
+fun desktopVersionName(projectDir: File): String {
+    val count = runCatching {
+        ProcessBuilder("git", "rev-list", "--count", "HEAD")
+            .directory(projectDir)
+            .redirectErrorStream(true)
+            .start()
+            .inputStream
+            .bufferedReader()
+            .use { it.readText().trim().toInt() }
+    }.getOrDefault(1).coerceAtLeast(1)
+    return "0.0.$count"
 }
