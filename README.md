@@ -32,9 +32,10 @@ Android、Windows、macOS 和 Linux 共用同一套 Compose 界面源码，各�
 - Android 调试 APK；
 - Linux 桌面 `tar.gz`；
 - Windows 桌面 `zip`；
-- macOS 桌面 `zip`。
+- macOS 桌面 `zip`（由独立的 `macos.yml` 构建并补传到同一个 Release；受 GitHub macOS 运行器排队影响，可能晚于主 Release）。
 
-所有产物会附加到对应的 GitHub Release。
+Android、Linux、Windows 产物会阻塞式等待并附加到对应的 GitHub Release；
+macOS 产物由独立工作流补传，不阻塞主发布。
 当前接入的是 Maven Central 已发布的 Mochi `0.7.0` Android / desktop 变体；
 iOS 与 Web 需要 Mochi 的源码包装模块，尚未纳入这个发布矩阵。
 

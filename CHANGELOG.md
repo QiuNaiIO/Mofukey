@@ -1,5 +1,15 @@
 # 更新记录
 
+## v0.0.8 - 2026-12-26
+
+把 macOS 构建从主发布工作流中拆分，避免 macOS 运行器排队阻塞 Android、Linux 和 Windows 发布。
+
+### Changed
+
+- `release.yml` 只依赖 Android、Linux、Windows 构建，继续自动发布主 Release。
+- 新增独立的 `macos.yml`：macOS 构建完成后等待主 Release 出现，再将 `Mofukey-...-macos.zip` 补传到同一个 Release。
+- macOS 构建使用 `macos-15-intel`，并设置为可选任务，不阻塞主发布。
+
 ## v0.0.7 - 2026-12-26
 
 修复 macOS 自动构建矩阵。

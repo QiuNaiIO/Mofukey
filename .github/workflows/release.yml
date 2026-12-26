@@ -84,8 +84,6 @@ jobs:
             label: linux
           - os: windows-latest
             label: windows
-          - os: macos-15-intel
-            label: macos
     runs-on: ${{ matrix.os }}
     steps:
       - name: Check out full history
@@ -113,11 +111,6 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: Compress-Archive -Path "desktopApp/build/compose/binaries/main/app/Mofukey" -DestinationPath "Mofukey-${{ needs.version.outputs.tag }}-windows.zip"
-
-      - name: Archive macOS app
-        if: runner.os == 'macOS'
-        shell: bash
-        run: ditto -c -k --sequesterRsrc --keepParent "desktopApp/build/compose/binaries/main/app/Mofukey.app" "Mofukey-${{ needs.version.outputs.tag }}-macos.zip"
 
       - name: Upload desktop archive
         uses: actions/upload-artifact@v4

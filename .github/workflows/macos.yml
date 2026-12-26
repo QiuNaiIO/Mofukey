@@ -1,0 +1,82 @@
+name: macOS Desktop
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    continue-on-error: true
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - name: Check out full history
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Compute automatic version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          count="$(git rev-list --count HEAD)"
+          version="0.0.${count}"
+          echo "name=${version}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${version}" >> "$GITHUB_OUTPUT"
+          echo "Mofukey v${version}"
+
+      - name: Build macOS app
+        shell: bash
+        run: ./gradlew -PdesktopOnly=true :desktopApp:createDistributable --console=plain --no-daemon
+
+      - name: Archive macOS app
+        shell: bash
+        run: ditto -c -k --sequesterRsrc --keepParent "desktopApp/build/compose/binaries/main/app/Mofukey.app" "Mofukey-${{ steps.version.outputs.tag }}-macos.zip"
+
+      - name: Upload macOS app
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-macos
+          path: Mofukey-${{ steps.version.outputs.tag }}-macos.zip
+          if-no-files-found: error
+
+  attach:
+    needs: build
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Download macOS app
+        uses: actions/download-artifact@v4
+        with:
+          name: desktop-macos
+          path: artifacts
+
+      - name: Attach to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${{ needs.build.outputs.tag }}"
+          for _ in $(seq 1 60); do
+            if gh release view "$tag" -R "${{ github.repository }}" >/dev/null 2>&1; then
+              gh release upload "$tag" artifacts/*macos.zip -R "${{ github.repository }}" --clobber
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "Release $tag was not ready in time" >&2
+          exit 1
