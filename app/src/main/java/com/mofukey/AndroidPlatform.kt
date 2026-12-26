@@ -6,11 +6,16 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -21,6 +26,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.exifinterface.media.ExifInterface
 import java.io.File
+import java.security.MessageDigest
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -102,6 +108,56 @@ class AndroidPlatformImages(private val context: Context) : PlatformImages {
     }
 }
 
+class AndroidCrypto : PlatformCrypto {
+    override fun sha256(value: String): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(value.encodeToByteArray())
+            .joinToString("") { byte -> ((byte.toInt() and 0xFF) + 0x100).toString(16).substring(1) }
+}
+
+class AndroidTilt(private val context: Context) : PlatformTilt {
+    @Composable
+    override fun rememberTilt(): TiltAngles {
+        val tilt = remember { mutableStateOf(TiltAngles()) }
+        DisposableEffect(context) {
+            val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+            val sensor = sensorManager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+                ?: sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+            if (sensorManager == null || sensor == null) {
+                return@DisposableEffect onDispose { }
+            }
+            val listener = object : SensorEventListener {
+                override fun onSensorChanged(event: SensorEvent) {
+                    if (event.sensor.type == Sensor.TYPE_ROTATION_VECTOR) {
+                        val matrix = FloatArray(9)
+                        SensorManager.getRotationMatrixFromVector(matrix, event.values)
+                        val orientation = FloatArray(3)
+                        SensorManager.getOrientation(matrix, orientation)
+                        tilt.value = TiltAngles(
+                            x = (-orientation[2] / QuarterTurn).coerceIn(-1f, 1f),
+                            y = (-orientation[1] / QuarterTurn).coerceIn(-1f, 1f),
+                        )
+                    } else {
+                        tilt.value = TiltAngles(
+                            x = (-event.values[0] / SensorManager.GRAVITY_EARTH).coerceIn(-1f, 1f),
+                            y = (event.values[1] / SensorManager.GRAVITY_EARTH).coerceIn(-1f, 1f),
+                        )
+                    }
+                }
+
+                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+            }
+            sensorManager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
+            onDispose { sensorManager.unregisterListener(listener) }
+        }
+        return tilt.value
+    }
+
+    private companion object {
+        const val QuarterTurn = 0.7853982f
+    }
+}
+
 @Composable
 fun rememberAndroidProfileImagePicker(): ProfileImagePicker {
     val context = LocalContext.current
@@ -117,9 +173,16 @@ fun rememberAndroidProfileImagePicker(): ProfileImagePicker {
             return@rememberLauncherForActivityResult
         }
         scope.launch {
-            val avatar = request.first == ProfileImageKind.Avatar
-            val destination = profileImageFile(context, if (avatar) AvatarFileName else CoverFileName)
-            val maxDimension = if (avatar) AvatarMaxDimension else CoverMaxDimension
+            val destination = when (request.first) {
+                ProfileImageKind.Avatar -> profileImageFile(context, AvatarFileName)
+                ProfileImageKind.Cover -> profileImageFile(context, CoverFileName)
+                ProfileImageKind.NameBadge -> profileImageFile(context, BadgeFileName)
+            }
+            val maxDimension = when (request.first) {
+                ProfileImageKind.Avatar -> AvatarMaxDimension
+                ProfileImageKind.Cover -> CoverMaxDimension
+                ProfileImageKind.NameBadge -> BadgeMaxDimension
+            }
             val saved = importProfileImage(context, uri, destination, maxDimension)
             request.second(
                 if (saved) ProfileImagePickResult.Picked(destination.absolutePath) else ProfileImagePickResult.Failed,
@@ -139,8 +202,10 @@ fun rememberAndroidProfileImagePicker(): ProfileImagePicker {
 
 private const val AvatarFileName = "avatar.jpg"
 private const val CoverFileName = "cover.jpg"
+private const val BadgeFileName = "badge.jpg"
 private const val AvatarMaxDimension = 640
 private const val CoverMaxDimension = 1600
+private const val BadgeMaxDimension = 128
 
 private fun profileImageFile(context: Context, name: String): File =
     File(context.filesDir, "profile/$name").also { it.parentFile?.mkdirs() }

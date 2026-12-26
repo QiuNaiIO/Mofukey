@@ -21,10 +21,14 @@ class MainActivity : ComponentActivity() {
             }
             val images = remember { AndroidPlatformImages(context) }
             val imagePicker = rememberAndroidProfileImagePicker()
+            val crypto = remember { AndroidCrypto() }
+            val tilt = remember { AndroidTilt(context) }
             CompositionLocalProvider(
                 LocalKeyValueStore provides store,
                 LocalPlatformImages provides images,
                 LocalProfileImagePicker provides imagePicker,
+                LocalPlatformCrypto provides crypto,
+                LocalPlatformTilt provides tilt,
             ) {
                 MofukeyApp()
             }

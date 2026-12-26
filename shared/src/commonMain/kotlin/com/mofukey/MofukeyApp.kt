@@ -1,30 +1,35 @@
 package com.mofukey
 
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
-import ui.feice.mochi.basic.MochiTabItem
+import kotlinx.coroutines.delay
 import ui.feice.mochi.basic.MochiTabBarDefaults
+import ui.feice.mochi.basic.MochiTabItem
 import ui.feice.mochi.basic.MochiToastHost
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.basic.rememberMochiToastState
 import ui.feice.mochi.effect.overscroll.ProvideMochiOverscroll
 import ui.feice.mochi.icons.MochiIconStyle
 import ui.feice.mochi.icons.MochiLucideIcon
+import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
 import ui.feice.mochi.navigation.MochiNavHost
 import ui.feice.mochi.navigation.MochiNavigationRailDefaults
 import ui.feice.mochi.navigation.MochiNavigationRailStyle
 import ui.feice.mochi.navigation.MochiTabScaffold
 import ui.feice.mochi.navigation.rememberMochiNavigator
+import ui.feice.mochi.navigation.rememberMochiTabScaffoldState
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.prominent
 
@@ -34,53 +39,30 @@ private const val ShopRoute = "me/shop"
 private const val SettingsRoute = "me/settings"
 private const val ProfileEditRoute = "me/profile/edit"
 private const val AboutRoute = "me/about"
+private const val ComposeRoute = "compose"
+private const val BoardPrefix = "board/"
+private const val BoardComposePrefix = "compose/"
+private const val ChatPrefix = "chat/"
 
 @Composable
 fun MofukeyApp() {
     val store = LocalKeyValueStore.current
-    val settingsState = remember { MofukeySettingsState(store) }
-    val profileState = remember { MofukeyProfileState(store) }
-    val settings = settingsState.settings
+    val crypto = LocalPlatformCrypto.current
+    val state = remember { MofukeyAppState(store, crypto) }
+    val settings = state.settings.settings
     val materials = remember(settings) { settings.toMaterials() }
 
-    MochiTheme(controller = settingsState.controller, materials = materials) {
-        val nav = rememberMochiNavigator(Root)
+    MochiTheme(controller = state.settings.controller, materials = materials) {
         val toast = rememberMochiToastState()
-
         ProvideMochiOverscroll {
-            MochiNavHost(nav, Modifier.fillMaxSize()) { route ->
-                when (route) {
-                    Root -> MofukeyTabs(
-                        profileState = profileState,
-                        settingsState = settingsState,
-                        onOpen = { nav.push(it) },
-                        onMessage = { toast.show(it) },
-                    )
+            when (state.stage) {
+                AppStage.Splash -> MofukeySplashScreen(onFinished = state::finishSplash)
+                AppStage.Auth -> MofukeyAuthScreen(
+                    auth = state.auth,
+                    onAuthenticated = state::onAuthenticated,
+                )
 
-                    ThemeRoute -> ThemeScreen(
-                        settingsState = settingsState,
-                        onMessage = { toast.show(it) },
-                    )
-
-                    ShopRoute -> ShopScreen(
-                        profileState = profileState,
-                        onMessage = { toast.show(it) },
-                    )
-
-                    SettingsRoute -> SettingsScreen(
-                        profileState = profileState,
-                        onOpenTheme = { nav.push(ThemeRoute) },
-                        onOpenProfileEdit = { nav.push(ProfileEditRoute) },
-                        onMessage = { toast.show(it) },
-                    )
-
-                    ProfileEditRoute -> ProfileEditScreen(
-                        profileState = profileState,
-                        onMessage = { toast.show(it) },
-                    )
-
-                    AboutRoute -> AboutScreen()
-                }
+                AppStage.Main -> MofukeyMain(state = state, toast = toast)
             }
             MochiToastHost(toast)
         }
@@ -88,9 +70,96 @@ fun MofukeyApp() {
 }
 
 @Composable
+private fun MofukeyMain(
+    state: MofukeyAppState,
+    toast: ui.feice.mochi.basic.MochiToastState,
+) {
+    val nav = rememberMochiNavigator(Root)
+    val pendingReview = state.profile.pendingReview
+
+    LaunchedEffect(pendingReview) {
+        if (pendingReview != null) {
+            delay(3500)
+            state.profile.approvePendingReview()
+            toast.show("资料审核通过，新的内容已生效")
+        }
+    }
+
+    MochiNavHost(nav, Modifier.fillMaxSize()) { route ->
+        when {
+            route == Root -> MofukeyTabs(
+                state = state,
+                onOpen = { nav.push(it) },
+                onMessage = { toast.show(it) },
+            )
+
+            route == ThemeRoute -> ThemeScreen(
+                settingsState = state.settings,
+                onMessage = { toast.show(it) },
+            )
+
+            route == ShopRoute -> ShopScreen(
+                profileState = state.profile,
+                onMessage = { toast.show(it) },
+            )
+
+            route == SettingsRoute -> SettingsScreen(
+                profileState = state.profile,
+                auth = state.auth,
+                onOpenProfileEdit = { nav.push(ProfileEditRoute) },
+                onOpenAbout = { nav.push(AboutRoute) },
+                onMessage = { toast.show(it) },
+                onLogout = state::logout,
+            )
+
+            route == ProfileEditRoute -> ProfileEditScreen(
+                profileState = state.profile,
+                onOpenShop = { nav.push(ShopRoute) },
+                onMessage = { toast.show(it) },
+            )
+
+            route == AboutRoute -> AboutScreen()
+
+            route == ComposeRoute -> PostComposerScreen(
+                socialState = state.social,
+                profileState = state.profile,
+                initialBoardId = null,
+                onPublished = { nav.pop() },
+                onMessage = { toast.show(it) },
+            )
+
+            route.startsWith(BoardComposePrefix) -> {
+                val boardId = route.removePrefix(BoardComposePrefix)
+                PostComposerScreen(
+                    socialState = state.social,
+                    profileState = state.profile,
+                    initialBoardId = boardId,
+                    onPublished = { nav.pop() },
+                    onMessage = { toast.show(it) },
+                )
+            }
+
+            route.startsWith(BoardPrefix) -> {
+                val boardId = route.removePrefix(BoardPrefix)
+                BoardDetailScreen(
+                    boardId = boardId,
+                    state = state,
+                    onOpenComposer = { nav.push("$BoardComposePrefix$boardId") },
+                    onMessage = { toast.show(it) },
+                )
+            }
+
+            route.startsWith(ChatPrefix) -> {
+                val userId = route.removePrefix(ChatPrefix)
+                ChatDetailScreen(userId = userId)
+            }
+        }
+    }
+}
+
+@Composable
 private fun MofukeyTabs(
-    profileState: MofukeyProfileState,
-    settingsState: MofukeySettingsState,
+    state: MofukeyAppState,
     onOpen: (String) -> Unit,
     onMessage: (String) -> Unit,
 ) {
@@ -103,7 +172,7 @@ private fun MofukeyTabs(
         )
     }
 
-    val settings = settingsState.settings
+    val settings = state.settings.settings
     val labels = settings.tabLabelMode
     val tabBehavior = remember(labels, settings.tabMotionEnabled) {
         val iconsOnly = labels == TabLabelMode.IconsOnly
@@ -127,11 +196,13 @@ private fun MofukeyTabs(
     } else {
         MochiNavigationRailStyle.Docked
     }
+    val tabState = rememberMochiTabScaffoldState()
 
     MochiTabScaffold(
         items = tabs,
         adaptiveNavigation = settings.tabAdaptiveNavigation,
         modifier = Modifier.fillMaxSize(),
+        state = tabState,
         behavior = tabBehavior,
         collapseOnScroll = settings.tabCollapseOnScroll,
         swipeBetweenTabs = settings.tabSwipeEnabled,
@@ -139,11 +210,28 @@ private fun MofukeyTabs(
         railStyle = railStyle,
     ) { index ->
         when (index) {
-            0 -> HomeScreen(onMessage = onMessage)
-            1 -> CirclesScreen(onMessage = onMessage)
-            2 -> MessagesScreen(onMessage = onMessage)
+            0 -> HomeScreen(
+                state = state,
+                onCreatePost = { onOpen(ComposeRoute) },
+                onOpenMessages = { tabState.select(2) },
+                onMessage = onMessage,
+            )
+
+            1 -> CirclesScreen(
+                state = state,
+                onOpenBoard = { onOpen("$BoardPrefix$it") },
+                onMessage = onMessage,
+            )
+
+            2 -> MessagesScreen(
+                state = state,
+                onMessage = onMessage,
+                onOpenChat = { onOpen("$ChatPrefix$it") },
+            )
+
             else -> MeScreen(
-                profileState = profileState,
+                profileState = state.profile,
+                socialState = state.social,
                 onOpenTheme = { onOpen(ThemeRoute) },
                 onOpenShop = { onOpen(ShopRoute) },
                 onOpenSettings = { onOpen(SettingsRoute) },
@@ -167,18 +255,20 @@ private fun tabItem(label: String, icon: String) = MochiTabItem(
 internal fun RootPage(
     title: String,
     actions: (@Composable RowScope.() -> Unit)? = null,
+    contentSpacing: Dp = MochiListDefaults.SectionSpacing,
     content: LazyListScope.() -> Unit,
 ) {
     MochiLazyCompactTitleScaffold(
         title = "",
         navigationIcon = { RootTitle(title) },
         actions = actions,
+        contentSpacing = contentSpacing,
         content = content,
     )
 }
 
 @Composable
-private fun RootTitle(title: String) {
+internal fun RootTitle(title: String) {
     Text(
         text = title,
         style = MochiTheme.textStyles.headlineSmall.prominent(),

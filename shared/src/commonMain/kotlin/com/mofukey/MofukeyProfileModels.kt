@@ -1,5 +1,13 @@
 package com.mofukey
 
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+internal val MofukeyJson = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+}
+
 enum class AvatarFrame(val label: String, val price: Int) {
     None("无边框", 0),
     Gold("鎏金", 160),
@@ -44,9 +52,75 @@ data class MofukeyProfile(
     val title: String = "Mofukey 居民",
     val membership: MemberTier = MemberTier.Free,
     val nameMark: NameMark = NameMark.None,
+    val nameBadgeText: String = "",
+    val nameBadgeImagePath: String? = null,
     val coins: Int = 5200,
     val ownedFrames: Set<String> = setOf(AvatarFrame.None.name),
     val ownedTitles: Set<String> = setOf("Mofukey 居民"),
     val ownedMarks: Set<String> = setOf(NameMark.None.name),
     val ownedMemberships: Set<String> = setOf(MemberTier.Free.name),
+)
+
+val MofukeyProfile.hasMemberBadgeSlot: Boolean
+    get() = membership != MemberTier.Free
+
+@Serializable
+data class AuthAccount(
+    val username: String,
+    val passwordHash: String,
+)
+
+@Serializable
+data class AuthMemory(
+    val accounts: List<AuthAccount> = emptyList(),
+    val session: String? = null,
+)
+
+@Serializable
+data class LocalPost(
+    val id: String,
+    val boardId: String,
+    val text: String,
+    val imageKey: String? = null,
+    val timeLabel: String = "刚刚",
+    val likes: Int = 0,
+    val comments: Int = 0,
+    val shares: Int = 0,
+)
+
+@Serializable
+data class DynamicNotice(
+    val id: String,
+    val authorId: String? = null,
+    val title: String,
+    val summary: String,
+    val timeLabel: String,
+    val system: Boolean = false,
+)
+
+@Serializable
+data class LocalComment(
+    val id: String,
+    val authorName: String,
+    val text: String,
+    val timeLabel: String = "刚刚",
+)
+
+@Serializable
+data class SocialMemory(
+    val joinedBoards: Set<String> = setOf("travel"),
+    val followedUsers: Set<String> = setOf("linzhixia"),
+    val subscribedUsers: Set<String> = setOf("linzhixia"),
+    val localPosts: List<LocalPost> = emptyList(),
+    val notices: List<DynamicNotice> = emptyList(),
+    val comments: Map<String, List<LocalComment>> = emptyMap(),
+    val postSequence: Int = 0,
+)
+
+@Serializable
+data class ProfileReviewDraft(
+    val avatarPath: String? = null,
+    val coverPath: String? = null,
+    val badgeText: String? = null,
+    val badgeImagePath: String? = null,
 )

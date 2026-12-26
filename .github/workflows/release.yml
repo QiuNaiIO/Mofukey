@@ -123,6 +123,9 @@ jobs:
     needs: [version, android, desktop]
     runs-on: ubuntu-latest
     steps:
+      - name: Check out changelog
+        uses: actions/checkout@v7
+
       - name: Download build artifacts
         uses: actions/download-artifact@v4
         with:
@@ -132,11 +135,47 @@ jobs:
       - name: List release files
         run: find artifacts -maxdepth 1 -type f -printf '%f\n'
 
+      - name: Prepare release announcement
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          tag = os.environ["TAG"]
+          lines = Path("CHANGELOG.md").read_text(encoding="utf-8").splitlines()
+          start = next(
+              (i for i, line in enumerate(lines) if line.startswith("## ") and len(line.split()) > 1 and line.split()[1] == tag),
+              None,
+          )
+          if start is None:
+              section = "本次构建包含 Android、Linux 和 Windows 产物；macOS 由独立工作流补传。"
+          else:
+              end = next(
+                  (i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")),
+                  len(lines),
+              )
+              section = "\n".join(lines[start:end]).strip()
+
+          body = (
+              f"# 更新公告 · Mofukey {tag}\n\n"
+              f"{section}\n\n"
+              "---\n\n"
+              "**自动构建产物**：Android APK、Linux 桌面 `tar.gz`、Windows 桌面 `zip`。\n\n"
+              "macOS 桌面 `zip` 由独立的 macOS 工作流构建后补传到本 Release。"
+          )
+          Path("release-notes.md").write_text(body + "\n", encoding="utf-8")
+          PY
+          cat release-notes.md
+
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.version.outputs.tag }}
           name: Mofukey ${{ needs.version.outputs.tag }}
+          body_path: release-notes.md
           files: artifacts/*
-          generate_release_notes: true
           fail_on_unmatched_files: true

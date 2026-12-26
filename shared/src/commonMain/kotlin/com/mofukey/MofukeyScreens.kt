@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +28,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
@@ -65,6 +68,7 @@ private val TabLabelLabels = persistentListOf("完整标签", "仅选中文字",
 @Composable
 internal fun MeScreen(
     profileState: MofukeyProfileState,
+    socialState: MofukeySocialState,
     onOpenTheme: () -> Unit,
     onOpenShop: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -74,7 +78,7 @@ internal fun MeScreen(
     val cover = rememberProfileImage(profileState.coverPath)
     val profile = profileState.profile
 
-    RootPage(title = "我的") {
+    RootPage(title = "我的", contentSpacing = 18.dp) {
         item {
             ProfileHeader(
                 avatar = avatar,
@@ -87,6 +91,12 @@ internal fun MeScreen(
             ProfileSummary(profile)
         }
         item {
+            ProfileStatsCard(
+                dynamicCount = socialState.memory.localPosts.size,
+                followingCount = socialState.memory.followedUsers.size,
+            )
+        }
+        item {
             MochiListSection(header = "导航") {
                 MochiListRow(
                     title = "主题",
@@ -97,14 +107,14 @@ internal fun MeScreen(
                 )
                 MochiListRow(
                     title = "商店",
-                    subtitle = "头像框、称号、会员与名字标志",
+                    subtitle = "头像框、称号与会员",
                     leading = { MochiLucideIcon("gem") },
                     chevron = true,
                     onClick = onOpenShop,
                 )
                 MochiListRow(
                     title = "设置",
-                    subtitle = "头像与背景自定义",
+                    subtitle = "编辑资料、账号与审核",
                     leading = { MochiLucideIcon("settings") },
                     chevron = true,
                     onClick = onOpenSettings,
@@ -157,8 +167,8 @@ private fun ProfileHeader(
 
         Box(
             modifier = Modifier
-                .align(Alignment.TopCenter)
-                .offset(x = (-52).dp, y = 112.dp)
+                .align(Alignment.TopStart)
+                .offset(x = 0.dp, y = 112.dp)
                 .size(104.dp)
                 .clip(CircleShape)
                 .background(MochiTheme.colorScheme.background)
@@ -190,9 +200,12 @@ private fun ProfileSummary(profile: MofukeyProfile) {
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
-            if (profile.nameMark != NameMark.None) {
+            if (
+                profile.hasMemberBadgeSlot &&
+                (profile.nameBadgeText.isNotBlank() || profile.nameBadgeImagePath != null)
+            ) {
                 Spacer(Modifier.width(4.dp))
-                NameMarkBadge(profile.nameMark)
+                ProfileNameBadge(profile)
             }
             if (profile.membership != MemberTier.Free) {
                 Spacer(Modifier.width(8.dp))
@@ -211,7 +224,49 @@ private fun ProfileSummary(profile: MofukeyProfile) {
 }
 
 @Composable
-private fun DefaultCoverArt() {
+private fun ProfileStatsCard(
+    dynamicCount: Int,
+    followingCount: Int,
+) {
+    MochiListCard(
+        showDividers = false,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ProfileStat(label = "动态", value = dynamicCount)
+            ProfileStat(label = "关注", value = followingCount)
+            ProfileStat(label = "粉丝", value = 128)
+        }
+    }
+}
+
+@Composable
+private fun RowScope.ProfileStat(label: String, value: Int) {
+    Column(
+        modifier = Modifier.weight(1f),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = value.toString(),
+            style = MochiTheme.textStyles.headlineSmall.prominent(),
+            color = MochiTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = label,
+            style = MochiTheme.textStyles.footnote,
+            color = MochiTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+internal fun DefaultCoverArt() {
     val colors = MochiTheme.colorScheme
     Canvas(Modifier.fillMaxSize()) {
         drawRect(color = colors.primaryContainer)
@@ -236,12 +291,13 @@ private fun DefaultCoverArt() {
 @Composable
 internal fun SettingsScreen(
     profileState: MofukeyProfileState,
-    onOpenTheme: () -> Unit,
+    auth: MofukeyAuthState,
     onOpenProfileEdit: () -> Unit,
+    onOpenAbout: () -> Unit,
     onMessage: (String) -> Unit,
+    onLogout: () -> Unit,
 ) {
-    val imagePicker = LocalProfileImagePicker.current
-    var confirmResetImages by remember { mutableStateOf(false) }
+    var confirmLogout by remember { mutableStateOf(false) }
 
     MochiLazyCompactTitleScaffold(
         title = "设置",
@@ -251,7 +307,7 @@ internal fun SettingsScreen(
             MochiListSection(header = "个人资料") {
                 MochiListRow(
                     title = "编辑资料",
-                    subtitle = "昵称与个人简介",
+                    subtitle = "${profileState.profile.displayName} · 头像、背景、昵称、简介与名字标志",
                     leading = { MochiLucideIcon("user-round") },
                     chevron = true,
                     onClick = onOpenProfileEdit,
@@ -259,77 +315,44 @@ internal fun SettingsScreen(
             }
         }
         item {
-            MochiListSection(header = "组件外观") {
+            MochiListSection(
+                header = "账号",
+                footer = "账号和密码只保存在当前设备，密码使用本机哈希存储。",
+            ) {
                 MochiListRow(
-                    title = "主题与液态玻璃",
-                    subtitle = "颜色、材质、顶栏边缘与图形效果",
-                    leading = { MochiLucideIcon("palette") },
-                    chevron = true,
-                    onClick = onOpenTheme,
+                    title = "当前账号",
+                    value = auth.currentUsername ?: "未登录",
+                )
+                MochiListRow(
+                    title = "退出登录",
+                    destructive = true,
+                    onClick = { confirmLogout = true },
                 )
             }
         }
         item {
-            MochiListSection(
-                header = "头像与背景",
-                footer = "图片会压缩后保存在本机应用目录，不需要额外存储权限。",
-            ) {
+            MochiListSection(header = "关于") {
                 MochiListRow(
-                    title = "更换头像",
-                    leading = { MochiLucideIcon("user-round") },
+                    title = "关于 Mofukey",
+                    subtitle = "项目介绍与人员名单",
+                    leading = { MochiLucideIcon("info") },
                     chevron = true,
-                    onClick = {
-                        imagePicker.pick(ProfileImageKind.Avatar) { result ->
-                            when (result) {
-                                is ProfileImagePickResult.Picked -> {
-                                    profileState.setAvatar(result.path)
-                                    onMessage("头像已更新")
-                                }
-
-                                ProfileImagePickResult.Cancelled -> Unit
-                                ProfileImagePickResult.Failed -> onMessage("头像读取失败，请换一张图片")
-                            }
-                        }
-                    },
-                )
-                MochiListRow(
-                    title = "更换背景图",
-                    leading = { MochiLucideIcon("image") },
-                    chevron = true,
-                    onClick = {
-                        imagePicker.pick(ProfileImageKind.Cover) { result ->
-                            when (result) {
-                                is ProfileImagePickResult.Picked -> {
-                                    profileState.setCover(result.path)
-                                    onMessage("背景图已更新")
-                                }
-
-                                ProfileImagePickResult.Cancelled -> Unit
-                                ProfileImagePickResult.Failed -> onMessage("背景图读取失败，请换一张图片")
-                            }
-                        }
-                    },
-                )
-                MochiListRow(
-                    title = "恢复默认头像和背景",
-                    destructive = true,
-                    enabled = profileState.avatarPath != null || profileState.coverPath != null,
-                    onClick = { confirmResetImages = true },
+                    onClick = onOpenAbout,
                 )
             }
         }
     }
 
     MochiDialog(
-        visible = confirmResetImages,
-        onDismissRequest = { confirmResetImages = false },
-        title = "恢复默认头像和背景？",
-        message = "头像和背景会恢复为默认显示。",
+        visible = confirmLogout,
+        onDismissRequest = { confirmLogout = false },
+        title = "退出当前账号？",
+        message = "退出后仍会保留本机主题、资料和动态记忆，下一次登录即可恢复。",
         actions = persistentListOf(
             MochiDialogAction("取消", MochiDialogActionRole.Cancel),
-            MochiDialogAction("恢复", MochiDialogActionRole.Destructive) {
-                profileState.clearImages()
-                onMessage("已恢复默认头像和背景")
+            MochiDialogAction("退出登录", MochiDialogActionRole.Destructive) {
+                onLogout()
+                onMessage("已退出登录")
             },
         ),
     )
@@ -736,8 +759,8 @@ internal fun AboutScreen() {
                     Text(
                         text = "一个基于 Mochi Compose 构建的移动端社区客户端。" +
                             "当前已接入主页、圈子、消息、我的四栏导航，" +
-                            "提供帖子与轮播、圈子板块、官方消息与聊天列表，" +
-                            "并支持主题配色、液态玻璃、头像与背景、头像框、称号、会员和装扮商店。",
+                            "提供 Markdown 动态、轮播、圈子板块、动态与聊天提醒，" +
+                            "并支持注册登录、主题配色、液态玻璃、会员装扮、资料审核和本机记忆。",
                         style = MochiTheme.textStyles.body,
                         color = MochiTheme.colorScheme.onSurfaceVariant,
                     )
@@ -745,24 +768,121 @@ internal fun AboutScreen() {
             }
         }
         item {
-            MochiListSection(header = "人员名单") {
-                MochiListRow(
-                    title = "秋奈",
-                    subtitle = "项目发起、设计与开发",
-                    leading = { MochiLucideIcon("user-round") },
+            StaffTiltCard()
+        }
+    }
+}
+
+@Composable
+private fun StaffTiltCard() {
+    val tilt = LocalPlatformTilt.current.rememberTilt()
+    val tertiaryContainer = MochiTheme.colorScheme.tertiaryContainer
+    MochiListCard(
+        showDividers = false,
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                rotationX = -tilt.y * 10f
+                rotationY = tilt.x * 10f
+                cameraDistance = 12f * density
+                transformOrigin = TransformOrigin.Center
+            },
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MochiTheme.colorScheme.primaryContainer),
+        ) {
+            Canvas(Modifier.matchParentSize()) {
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.16f),
+                    radius = size.minDimension * 0.42f,
+                    center = Offset(size.width * 0.92f, size.height * 0.08f),
                 )
-                MochiListRow(
-                    title = "Mochi Compose",
-                    subtitle = "界面组件与设计系统",
-                    leading = { MochiLucideIcon("palette") },
-                )
-                MochiListRow(
-                    title = "Lucide Icons",
-                    subtitle = "图标资源",
-                    leading = { MochiLucideIcon("circle") },
+                drawCircle(
+                    color = tertiaryContainer.copy(alpha = 0.72f),
+                    radius = size.minDimension * 0.32f,
+                    center = Offset(size.width * 0.06f, size.height * 0.98f),
                 )
             }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = "人员名单",
+                    style = MochiTheme.textStyles.headlineSmall.prominent(),
+                    color = MochiTheme.colorScheme.onPrimaryContainer,
+                )
+                Text(
+                    text = "转动手机，开发团队卡片会跟随方向倾斜。",
+                    style = MochiTheme.textStyles.footnote,
+                    color = MochiTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f),
+                )
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    DeveloperPortrait(
+                        name = "秋奈",
+                        role = "发起与开发",
+                        avatarKey = "avatar_1",
+                        frame = AvatarFrame.Gold,
+                    )
+                    DeveloperPortrait(
+                        name = "Mochi Compose",
+                        role = "组件与设计",
+                        avatarKey = "avatar_2",
+                        frame = AvatarFrame.Ocean,
+                    )
+                    DeveloperPortrait(
+                        name = "Lucide",
+                        role = "图标支持",
+                        avatarKey = "avatar_3",
+                        frame = AvatarFrame.Sakura,
+                    )
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun DeveloperPortrait(
+    name: String,
+    role: String,
+    avatarKey: String,
+    frame: AvatarFrame,
+) {
+    Column(
+        modifier = Modifier.width(104.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        MofukeyAvatar(
+            size = 66.dp,
+            frame = frame,
+            imageKey = avatarKey,
+            initial = name,
+            contentDescription = "$name 的原型头像",
+        )
+        Text(
+            text = name,
+            style = MochiTheme.textStyles.navTitle.prominent(),
+            color = MochiTheme.colorScheme.onPrimaryContainer,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
+        Text(
+            text = role,
+            style = MochiTheme.textStyles.footnote,
+            color = MochiTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f),
+            maxLines = 1,
+        )
     }
 }
 

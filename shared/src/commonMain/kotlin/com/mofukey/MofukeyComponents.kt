@@ -110,6 +110,77 @@ internal fun NameMarkBadge(mark: NameMark, modifier: Modifier = Modifier) {
 }
 
 @Composable
+internal fun ProfileNameBadge(
+    profile: MofukeyProfile,
+    modifier: Modifier = Modifier,
+) {
+    if (!profile.hasMemberBadgeSlot) return
+    val image = rememberProfileImage(profile.nameBadgeImagePath)
+    when {
+        profile.nameBadgeImagePath != null && image != null -> Image(
+            bitmap = image,
+            contentDescription = "名字标志",
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+                .size(17.dp)
+                .clip(CircleShape),
+        )
+
+        profile.nameBadgeText.isNotBlank() -> Text(
+            text = profile.nameBadgeText,
+            style = MochiTheme.textStyles.footnote,
+            modifier = modifier,
+        )
+    }
+}
+
+@Composable
+internal fun UserNameBadge(
+    user: SocialUser,
+    modifier: Modifier = Modifier,
+) {
+    if (user.membership == MemberTier.Free) return
+    val image = rememberProfileImage(user.badgeImagePath)
+    when {
+        user.badgeImagePath != null && image != null -> Image(
+            bitmap = image,
+            contentDescription = "名字标志",
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+                .size(17.dp)
+                .clip(CircleShape),
+        )
+
+        !user.badgeText.isNullOrBlank() -> Text(
+            text = user.badgeText,
+            style = MochiTheme.textStyles.footnote,
+            modifier = modifier,
+        )
+
+        user.nameMark != NameMark.None -> NameMarkBadge(user.nameMark, modifier)
+    }
+}
+
+@Composable
+internal fun SocialAvatar(
+    user: SocialUser,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    contentDescription: String? = "${user.name}的头像",
+) {
+    val image = rememberProfileImage(user.avatarPath)
+    MofukeyAvatar(
+        modifier = modifier,
+        size = size,
+        frame = user.frame,
+        image = image,
+        imageKey = user.avatarKey.takeIf { image == null },
+        initial = user.name,
+        contentDescription = contentDescription,
+    )
+}
+
+@Composable
 internal fun MembershipBadge(tier: MemberTier, modifier: Modifier = Modifier) {
     if (tier == MemberTier.Free) return
     val annual = tier == MemberTier.Annual

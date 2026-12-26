@@ -12,10 +12,14 @@ import java.awt.Frame
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.File
+import java.security.MessageDigest
 import java.util.Properties
 import javax.imageio.ImageIO
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.jetbrains.skia.Image
 
@@ -119,9 +123,16 @@ class DesktopProfileImagePicker : ProfileImagePicker {
                 return
             }
             val source = File(directory, name)
-            val avatar = kind == ProfileImageKind.Avatar
-            val destination = File(dataDirectory(), if (avatar) "avatar.jpg" else "cover.jpg")
-            val maxDimension = if (avatar) 640 else 1600
+            val destination = when (kind) {
+                ProfileImageKind.Avatar -> File(dataDirectory(), "avatar.jpg")
+                ProfileImageKind.Cover -> File(dataDirectory(), "cover.jpg")
+                ProfileImageKind.NameBadge -> File(dataDirectory(), "badge.jpg")
+            }
+            val maxDimension = when (kind) {
+                ProfileImageKind.Avatar -> 640
+                ProfileImageKind.Cover -> 1600
+                ProfileImageKind.NameBadge -> 128
+            }
             val original = ImageIO.read(source)
             if (original == null) {
                 onResult(ProfileImagePickResult.Failed)
@@ -156,4 +167,29 @@ class DesktopProfileImagePicker : ProfileImagePicker {
 
     private fun dataDirectory(): File =
         File(System.getProperty("user.home"), ".mofukey")
+}
+
+class DesktopCrypto : PlatformCrypto {
+    override fun sha256(value: String): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(value.encodeToByteArray())
+            .joinToString("") { byte -> ((byte.toInt() and 0xFF) + 0x100).toString(16).substring(1) }
+}
+
+class DesktopTilt : PlatformTilt {
+    @Composable
+    override fun rememberTilt(): TiltAngles {
+        val tilt by produceState(initialValue = TiltAngles()) {
+            var time = 0f
+            while (true) {
+                delay(16)
+                time += 0.016f
+                value = TiltAngles(
+                    x = sin(time * 0.8f) * 0.32f,
+                    y = cos(time * 0.55f) * 0.22f,
+                )
+            }
+        }
+        return tilt
+    }
 }

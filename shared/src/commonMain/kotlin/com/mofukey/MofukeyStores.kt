@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
 import ui.feice.mochi.theme.ColorSchemeMode
 import ui.feice.mochi.theme.DefaultKeyColor
 import ui.feice.mochi.theme.MochiGlass
@@ -147,6 +149,9 @@ class MofukeyProfileState(private val store: KeyValueStore) {
     var profile by mutableStateOf(store.readProfile())
         private set
 
+    var pendingReview by mutableStateOf(store.readPendingReview())
+        private set
+
     fun setAvatar(path: String) {
         avatarPath = path
         store.putString(KEY_AVATAR, path)
@@ -170,6 +175,36 @@ class MofukeyProfileState(private val store: KeyValueStore) {
         store.writeProfile(next)
     }
 
+    fun submitReview(draft: ProfileReviewDraft) {
+        pendingReview = draft
+        store.putString(KEY_PENDING_REVIEW, MofukeyJson.encodeToString(draft))
+    }
+
+    fun clearReview() {
+        pendingReview = null
+        store.remove(KEY_PENDING_REVIEW)
+    }
+
+    fun approvePendingReview() {
+        val draft = pendingReview ?: return
+        avatarPath = draft.avatarPath
+        coverPath = draft.coverPath
+        storePath(KEY_AVATAR, draft.avatarPath)
+        storePath(KEY_COVER, draft.coverPath)
+        val canUseBadge = profile.hasMemberBadgeSlot
+        val nextProfile = profile.copy(
+            nameBadgeText = if (canUseBadge) draft.badgeText.orEmpty() else "",
+            nameBadgeImagePath = if (canUseBadge) draft.badgeImagePath else null,
+        )
+        profile = nextProfile
+        store.writeProfile(nextProfile)
+        clearReview()
+    }
+
+    private fun storePath(key: String, value: String?) {
+        if (value == null) store.remove(key) else store.putString(key, value)
+    }
+
     private companion object {
         const val KEY_AVATAR = "avatar_path"
         const val KEY_COVER = "cover_path"
@@ -184,6 +219,7 @@ class MofukeyProfileState(private val store: KeyValueStore) {
         const val KEY_OWNED_TITLES = "owned_titles"
         const val KEY_OWNED_MARKS = "owned_marks"
         const val KEY_OWNED_MEMBERSHIPS = "owned_memberships"
+        const val KEY_PENDING_REVIEW = "pending_profile_review"
     }
 }
 
@@ -249,6 +285,8 @@ private fun KeyValueStore.readProfile(): MofukeyProfile {
         title = getString("selected_title", null) ?: defaults.title,
         membership = enumValue("membership", defaults.membership),
         nameMark = enumValue("name_mark", defaults.nameMark),
+        nameBadgeText = getString("name_badge_text", null) ?: defaults.nameBadgeText,
+        nameBadgeImagePath = getString("name_badge_image_path", null)?.takeIf { it.isNotEmpty() },
         coins = getInt("coins", defaults.coins),
         ownedFrames = getStringSet("owned_frames", emptySet()).ifEmpty { defaults.ownedFrames },
         ownedTitles = getStringSet("owned_titles", emptySet()).ifEmpty { defaults.ownedTitles },
@@ -264,11 +302,18 @@ private fun KeyValueStore.writeProfile(value: MofukeyProfile) {
     putString("selected_title", value.title)
     putString("membership", value.membership.name)
     putString("name_mark", value.nameMark.name)
+    putString("name_badge_text", value.nameBadgeText)
+    putString("name_badge_image_path", value.nameBadgeImagePath.orEmpty())
     putInt("coins", value.coins)
     putStringSet("owned_frames", value.ownedFrames)
     putStringSet("owned_titles", value.ownedTitles)
     putStringSet("owned_marks", value.ownedMarks)
     putStringSet("owned_memberships", value.ownedMemberships)
+}
+
+private fun KeyValueStore.readPendingReview(): ProfileReviewDraft? {
+    val raw = getString("pending_profile_review") ?: return null
+    return runCatching { MofukeyJson.decodeFromString<ProfileReviewDraft>(raw) }.getOrNull()
 }
 
 private inline fun <reified T : Enum<T>> KeyValueStore.enumValue(key: String, fallback: T): T {

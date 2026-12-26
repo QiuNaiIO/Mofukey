@@ -7,7 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 
-enum class ProfileImageKind { Avatar, Cover }
+enum class ProfileImageKind { Avatar, Cover, NameBadge }
 
 sealed interface ProfileImagePickResult {
     data class Picked(val path: String) : ProfileImagePickResult
@@ -25,6 +25,17 @@ interface PlatformImages {
 
     @Composable
     fun rememberLocalImage(path: String?): ImageBitmap?
+}
+
+interface PlatformCrypto {
+    fun sha256(value: String): String
+}
+
+data class TiltAngles(val x: Float = 0f, val y: Float = 0f)
+
+interface PlatformTilt {
+    @Composable
+    fun rememberTilt(): TiltAngles
 }
 
 interface KeyValueStore {
@@ -52,6 +63,14 @@ val LocalPlatformImages = staticCompositionLocalOf<PlatformImages> {
 
 val LocalProfileImagePicker = staticCompositionLocalOf<ProfileImagePicker> {
     error("LocalProfileImagePicker 尚未提供")
+}
+
+val LocalPlatformCrypto = staticCompositionLocalOf<PlatformCrypto> {
+    error("LocalPlatformCrypto 尚未提供")
+}
+
+val LocalPlatformTilt = staticCompositionLocalOf<PlatformTilt> {
+    error("LocalPlatformTilt 尚未提供")
 }
 
 @Composable
