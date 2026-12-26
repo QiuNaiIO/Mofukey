@@ -1,0 +1,77 @@
+package com.mofukey
+
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+
+enum class ProfileImageKind { Avatar, Cover }
+
+sealed interface ProfileImagePickResult {
+    data class Picked(val path: String) : ProfileImagePickResult
+    data object Cancelled : ProfileImagePickResult
+    data object Failed : ProfileImagePickResult
+}
+
+interface ProfileImagePicker {
+    fun pick(kind: ProfileImageKind, onResult: (ProfileImagePickResult) -> Unit)
+}
+
+interface PlatformImages {
+    @Composable
+    fun rememberSampleImage(key: String): ImageBitmap?
+
+    @Composable
+    fun rememberLocalImage(path: String?): ImageBitmap?
+}
+
+interface KeyValueStore {
+    fun getString(key: String, default: String? = null): String?
+    fun getInt(key: String, default: Int): Int
+    fun getFloat(key: String, default: Float): Float
+    fun getBoolean(key: String, default: Boolean): Boolean
+    fun getStringSet(key: String, default: Set<String>): Set<String>
+
+    fun putString(key: String, value: String)
+    fun putInt(key: String, value: Int)
+    fun putFloat(key: String, value: Float)
+    fun putBoolean(key: String, value: Boolean)
+    fun putStringSet(key: String, value: Set<String>)
+    fun remove(vararg keys: String)
+}
+
+val LocalKeyValueStore = staticCompositionLocalOf<KeyValueStore> {
+    error("LocalKeyValueStore 尚未提供")
+}
+
+val LocalPlatformImages = staticCompositionLocalOf<PlatformImages> {
+    error("LocalPlatformImages 尚未提供")
+}
+
+val LocalProfileImagePicker = staticCompositionLocalOf<ProfileImagePicker> {
+    error("LocalProfileImagePicker 尚未提供")
+}
+
+@Composable
+fun rememberProfileImage(path: String?): ImageBitmap? =
+    LocalPlatformImages.current.rememberLocalImage(path)
+
+@Composable
+fun MofukeyImage(
+    key: String,
+    modifier: Modifier = Modifier,
+    contentDescription: String? = null,
+    contentScale: ContentScale = ContentScale.Crop,
+) {
+    val image = LocalPlatformImages.current.rememberSampleImage(key)
+    if (image != null) {
+        Image(
+            bitmap = image,
+            contentDescription = contentDescription,
+            contentScale = contentScale,
+            modifier = modifier,
+        )
+    }
+}

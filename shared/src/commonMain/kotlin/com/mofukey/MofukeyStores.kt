@@ -1,7 +1,5 @@
 package com.mofukey
 
-import android.content.Context
-import android.content.SharedPreferences
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,11 +87,8 @@ fun MofukeyThemeSettings.toMaterials(): MochiMaterials {
 }
 
 @Stable
-class MofukeySettingsState(context: Context) {
-    private val preferences = context.applicationContext
-        .getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
-
-    var settings by mutableStateOf(preferences.readThemeSettings())
+class MofukeySettingsState(private val store: KeyValueStore) {
+    var settings by mutableStateOf(store.readThemeSettings())
         private set
 
     val controller = ThemeController(
@@ -121,11 +116,11 @@ class MofukeySettingsState(context: Context) {
         controller.contrastLevel = next.contrastLevel.toDouble()
         controller.pureBlackDark = next.pureBlackDark
         applyGraphics(next)
-        if (persist) preferences.writeThemeSettings(next)
+        if (persist) store.writeThemeSettings(next)
     }
 
     fun persist() {
-        preferences.writeThemeSettings(settings)
+        store.writeThemeSettings(settings)
     }
 
     fun reset() {
@@ -139,52 +134,43 @@ class MofukeySettingsState(context: Context) {
         MochiGraphics.legacyFullLiquidGlass = value.legacyFullLiquidGlass
     }
 
-    private companion object {
-        const val PREFERENCES_NAME = "mofukey_theme"
-    }
 }
 
 @Stable
-class MofukeyProfileState(context: Context) {
-    private val appContext = context.applicationContext
-    private val preferences = appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
-
-    var avatarPath by mutableStateOf(preferences.getString(KEY_AVATAR, null))
+class MofukeyProfileState(private val store: KeyValueStore) {
+    var avatarPath by mutableStateOf(store.getString(KEY_AVATAR))
         private set
 
-    var coverPath by mutableStateOf(preferences.getString(KEY_COVER, null))
+    var coverPath by mutableStateOf(store.getString(KEY_COVER))
         private set
 
-    var profile by mutableStateOf(preferences.readProfile())
+    var profile by mutableStateOf(store.readProfile())
         private set
 
     fun setAvatar(path: String) {
         avatarPath = path
-        preferences.edit().putString(KEY_AVATAR, path).apply()
+        store.putString(KEY_AVATAR, path)
     }
 
     fun setCover(path: String) {
         coverPath = path
-        preferences.edit().putString(KEY_COVER, path).apply()
+        store.putString(KEY_COVER, path)
     }
 
     fun clearImages() {
         avatarPath = null
         coverPath = null
-        preferences.edit().remove(KEY_AVATAR).remove(KEY_COVER).apply()
-        profileImageFile(appContext, AvatarFileName).delete()
-        profileImageFile(appContext, CoverFileName).delete()
+        store.remove(KEY_AVATAR, KEY_COVER)
     }
 
     fun updateProfile(transform: (MofukeyProfile) -> MofukeyProfile) {
         val next = transform(profile)
         if (next == profile) return
         profile = next
-        preferences.writeProfile(next)
+        store.writeProfile(next)
     }
 
     private companion object {
-        const val PREFERENCES_NAME = "mofukey_profile"
         const val KEY_AVATAR = "avatar_path"
         const val KEY_COVER = "cover_path"
         const val KEY_NAME = "display_name"
@@ -201,7 +187,7 @@ class MofukeyProfileState(context: Context) {
     }
 }
 
-private fun SharedPreferences.readThemeSettings(): MofukeyThemeSettings {
+private fun KeyValueStore.readThemeSettings(): MofukeyThemeSettings {
     val defaults = MofukeyThemeSettings()
     return MofukeyThemeSettings(
         colorSchemeMode = enumValue(KEY_COLOR_SCHEME_MODE, defaults.colorSchemeMode),
@@ -229,34 +215,32 @@ private fun SharedPreferences.readThemeSettings(): MofukeyThemeSettings {
     )
 }
 
-private fun SharedPreferences.writeThemeSettings(value: MofukeyThemeSettings) {
-    edit()
-        .putString(KEY_COLOR_SCHEME_MODE, value.colorSchemeMode.name)
-        .putInt(KEY_COLOR, value.keyColorArgb)
-        .putString(KEY_PALETTE_STYLE, value.paletteStyle.name)
-        .putFloat(KEY_CONTRAST, value.contrastLevel)
-        .putBoolean(KEY_PURE_BLACK, value.pureBlackDark)
-        .putBoolean(KEY_GLASS_ENABLED, value.glassEnabled)
-        .putString(KEY_GLASS_STYLE, value.glassStyle.name)
-        .putBoolean(KEY_GLASS_ADAPTIVE, value.glassAdaptive)
-        .putBoolean(KEY_GLASS_TINT_ENABLED, value.glassTintEnabled)
-        .putInt(KEY_GLASS_TINT, value.glassTintArgb)
-        .putBoolean(KEY_SCROLL_EDGE_ENABLED, value.scrollEdgeEnabled)
-        .putString(KEY_SCROLL_EDGE_STYLE, value.scrollEdgeStyle.name)
-        .putString(KEY_GRAPHICS_LEVEL, value.graphicsLevel.name)
-        .putBoolean(KEY_GLSL_ENABLED, value.glslEnabled)
-        .putBoolean(KEY_FORCE_GLSL, value.forceGlsl)
-        .putBoolean(KEY_LEGACY_FULL_GLASS, value.legacyFullLiquidGlass)
-        .putString(KEY_TAB_LABEL_MODE, value.tabLabelMode.name)
-        .putBoolean(KEY_TAB_ADAPTIVE, value.tabAdaptiveNavigation)
-        .putBoolean(KEY_TAB_FLOATING_RAIL, value.tabFloatingRail)
-        .putBoolean(KEY_TAB_COLLAPSE, value.tabCollapseOnScroll)
-        .putBoolean(KEY_TAB_SWIPE, value.tabSwipeEnabled)
-        .putBoolean(KEY_TAB_MOTION, value.tabMotionEnabled)
-        .apply()
+private fun KeyValueStore.writeThemeSettings(value: MofukeyThemeSettings) {
+    putString(KEY_COLOR_SCHEME_MODE, value.colorSchemeMode.name)
+    putInt(KEY_COLOR, value.keyColorArgb)
+    putString(KEY_PALETTE_STYLE, value.paletteStyle.name)
+    putFloat(KEY_CONTRAST, value.contrastLevel)
+    putBoolean(KEY_PURE_BLACK, value.pureBlackDark)
+    putBoolean(KEY_GLASS_ENABLED, value.glassEnabled)
+    putString(KEY_GLASS_STYLE, value.glassStyle.name)
+    putBoolean(KEY_GLASS_ADAPTIVE, value.glassAdaptive)
+    putBoolean(KEY_GLASS_TINT_ENABLED, value.glassTintEnabled)
+    putInt(KEY_GLASS_TINT, value.glassTintArgb)
+    putBoolean(KEY_SCROLL_EDGE_ENABLED, value.scrollEdgeEnabled)
+    putString(KEY_SCROLL_EDGE_STYLE, value.scrollEdgeStyle.name)
+    putString(KEY_GRAPHICS_LEVEL, value.graphicsLevel.name)
+    putBoolean(KEY_GLSL_ENABLED, value.glslEnabled)
+    putBoolean(KEY_FORCE_GLSL, value.forceGlsl)
+    putBoolean(KEY_LEGACY_FULL_GLASS, value.legacyFullLiquidGlass)
+    putString(KEY_TAB_LABEL_MODE, value.tabLabelMode.name)
+    putBoolean(KEY_TAB_ADAPTIVE, value.tabAdaptiveNavigation)
+    putBoolean(KEY_TAB_FLOATING_RAIL, value.tabFloatingRail)
+    putBoolean(KEY_TAB_COLLAPSE, value.tabCollapseOnScroll)
+    putBoolean(KEY_TAB_SWIPE, value.tabSwipeEnabled)
+    putBoolean(KEY_TAB_MOTION, value.tabMotionEnabled)
 }
 
-private fun SharedPreferences.readProfile(): MofukeyProfile {
+private fun KeyValueStore.readProfile(): MofukeyProfile {
     val defaults = MofukeyProfile()
     return MofukeyProfile(
         displayName = getString("display_name", null) ?: defaults.displayName,
@@ -266,31 +250,29 @@ private fun SharedPreferences.readProfile(): MofukeyProfile {
         membership = enumValue("membership", defaults.membership),
         nameMark = enumValue("name_mark", defaults.nameMark),
         coins = getInt("coins", defaults.coins),
-        ownedFrames = getStringSet("owned_frames", null)?.toSet() ?: defaults.ownedFrames,
-        ownedTitles = getStringSet("owned_titles", null)?.toSet() ?: defaults.ownedTitles,
-        ownedMarks = getStringSet("owned_marks", null)?.toSet() ?: defaults.ownedMarks,
-        ownedMemberships = getStringSet("owned_memberships", null)?.toSet() ?: defaults.ownedMemberships,
+        ownedFrames = getStringSet("owned_frames", emptySet()).ifEmpty { defaults.ownedFrames },
+        ownedTitles = getStringSet("owned_titles", emptySet()).ifEmpty { defaults.ownedTitles },
+        ownedMarks = getStringSet("owned_marks", emptySet()).ifEmpty { defaults.ownedMarks },
+        ownedMemberships = getStringSet("owned_memberships", emptySet()).ifEmpty { defaults.ownedMemberships },
     )
 }
 
-private fun SharedPreferences.writeProfile(value: MofukeyProfile) {
-    edit()
-        .putString("display_name", value.displayName)
-        .putString("bio", value.bio)
-        .putString("avatar_frame", value.frame.name)
-        .putString("selected_title", value.title)
-        .putString("membership", value.membership.name)
-        .putString("name_mark", value.nameMark.name)
-        .putInt("coins", value.coins)
-        .putStringSet("owned_frames", value.ownedFrames)
-        .putStringSet("owned_titles", value.ownedTitles)
-        .putStringSet("owned_marks", value.ownedMarks)
-        .putStringSet("owned_memberships", value.ownedMemberships)
-        .apply()
+private fun KeyValueStore.writeProfile(value: MofukeyProfile) {
+    putString("display_name", value.displayName)
+    putString("bio", value.bio)
+    putString("avatar_frame", value.frame.name)
+    putString("selected_title", value.title)
+    putString("membership", value.membership.name)
+    putString("name_mark", value.nameMark.name)
+    putInt("coins", value.coins)
+    putStringSet("owned_frames", value.ownedFrames)
+    putStringSet("owned_titles", value.ownedTitles)
+    putStringSet("owned_marks", value.ownedMarks)
+    putStringSet("owned_memberships", value.ownedMemberships)
 }
 
-private inline fun <reified T : Enum<T>> SharedPreferences.enumValue(key: String, fallback: T): T {
-    val stored = getString(key, null) ?: return fallback
+private inline fun <reified T : Enum<T>> KeyValueStore.enumValue(key: String, fallback: T): T {
+    val stored = getString(key) ?: return fallback
     return enumValues<T>().firstOrNull { it.name == stored } ?: fallback
 }
 

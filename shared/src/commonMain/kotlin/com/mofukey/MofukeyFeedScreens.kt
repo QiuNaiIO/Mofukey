@@ -1,6 +1,5 @@
 package com.mofukey
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,7 +27,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
@@ -60,7 +58,7 @@ import ui.feice.mochi.theme.prominent
 
 private data class SampleUser(
     val name: String,
-    val avatarRes: Int,
+    val avatarKey: String,
     val frame: AvatarFrame = AvatarFrame.None,
     val membership: MemberTier = MemberTier.Free,
     val nameMark: NameMark = NameMark.None,
@@ -70,7 +68,7 @@ private data class SampleUser(
 private data class BannerItem(
     val kicker: String,
     val title: String,
-    val imageRes: Int,
+    val imageKey: String,
 )
 
 private data class FeedItem(
@@ -78,8 +76,8 @@ private data class FeedItem(
     val user: SampleUser,
     val time: String,
     val text: String,
-    val imageRes: Int? = null,
-    val videoRes: Int? = null,
+    val imageKey: String? = null,
+    val videoKey: String? = null,
     val videoDuration: String? = null,
     val likes: Int,
     val comments: Int,
@@ -92,7 +90,7 @@ private data class BoardItem(
     val description: String,
     val members: String,
     val posts: String,
-    val imageRes: Int,
+    val imageKey: String,
     val initiallyJoined: Boolean = false,
 )
 
@@ -113,7 +111,7 @@ private data class ConversationItem(
 
 private val LinZhixia = SampleUser(
     name = "林知夏",
-    avatarRes = R.drawable.avatar_1,
+    avatarKey = "avatar_1",
     frame = AvatarFrame.Ocean,
     membership = MemberTier.Annual,
     nameMark = NameMark.Moon,
@@ -122,7 +120,7 @@ private val LinZhixia = SampleUser(
 
 private val ZhouYuan = SampleUser(
     name = "周予安",
-    avatarRes = R.drawable.avatar_2,
+    avatarKey = "avatar_2",
     frame = AvatarFrame.Gold,
     membership = MemberTier.Monthly,
     nameMark = NameMark.Paw,
@@ -131,7 +129,7 @@ private val ZhouYuan = SampleUser(
 
 private val MochiOfficial = SampleUser(
     name = "Mochi 编辑部",
-    avatarRes = R.drawable.avatar_3,
+    avatarKey = "avatar_3",
     frame = AvatarFrame.Neon,
     membership = MemberTier.Annual,
     nameMark = NameMark.Star,
@@ -139,9 +137,9 @@ private val MochiOfficial = SampleUser(
 )
 
 private val Banners = listOf(
-    BannerItem("本周精选", "把海风装进口袋", R.drawable.post_1),
-    BannerItem("城市漫游", "灯火与晚风", R.drawable.post_4),
-    BannerItem("摄影计划", "周末去看世界", R.drawable.post_video),
+    BannerItem("本周精选", "把海风装进口袋", "post_1"),
+    BannerItem("城市漫游", "灯火与晚风", "post_4"),
+    BannerItem("摄影计划", "周末去看世界", "post_video"),
 )
 
 private val Feed = listOf(
@@ -150,7 +148,7 @@ private val Feed = listOf(
         user = LinZhixia,
         time = "12 分钟前",
         text = "傍晚沿着海岸线走了一段，浪声把一整天的嘈杂都慢慢盖过去了。",
-        imageRes = R.drawable.post_1,
+        imageKey = "post_1",
         likes = 328,
         comments = 42,
         shares = 12,
@@ -160,7 +158,7 @@ private val Feed = listOf(
         user = ZhouYuan,
         time = "38 分钟前",
         text = "水边的木栈道很适合发呆。风不大，云很远，时间也慢了下来。",
-        imageRes = R.drawable.post_2,
+        imageKey = "post_2",
         likes = 216,
         comments = 27,
         shares = 8,
@@ -170,7 +168,7 @@ private val Feed = listOf(
         user = MochiOfficial,
         time = "1 小时前",
         text = "自由女神像的午后光线记录。城市地标也值得慢慢看。",
-        videoRes = R.drawable.post_video,
+        videoKey = "post_video",
         videoDuration = "01:24",
         likes = 642,
         comments = 86,
@@ -181,7 +179,7 @@ private val Feed = listOf(
         user = LinZhixia,
         time = "昨天 22:40",
         text = "夜晚的桥和水面把光拉得很长。散步到不想回家。",
-        imageRes = R.drawable.post_4,
+        imageKey = "post_4",
         likes = 184,
         comments = 19,
         shares = 5,
@@ -195,7 +193,7 @@ private val Boards = listOf(
         description = "分享路上的风景、城市漫游和拍照心得。",
         members = "12.8 万",
         posts = "3.6 万",
-        imageRes = R.drawable.post_3,
+        imageKey = "post_3",
         initiallyJoined = true,
     ),
     BoardItem(
@@ -204,7 +202,7 @@ private val Boards = listOf(
         description = "从街角到夜景，一起发现城市里被忽略的光。",
         members = "8.4 万",
         posts = "2.1 万",
-        imageRes = R.drawable.post_4,
+        imageKey = "post_4",
     ),
     BoardItem(
         id = "daily",
@@ -212,7 +210,7 @@ private val Boards = listOf(
         description = "记录普通一天里值得被留下的小片段。",
         members = "6.2 万",
         posts = "1.8 万",
-        imageRes = R.drawable.post_5,
+        imageKey = "post_5",
     ),
     BoardItem(
         id = "sea",
@@ -220,7 +218,7 @@ private val Boards = listOf(
         description = "海岸线、风声和日落，收集所有关于海的时刻。",
         members = "5.7 万",
         posts = "9,460",
-        imageRes = R.drawable.post_1,
+        imageKey = "post_1",
     ),
 )
 
@@ -352,8 +350,8 @@ private fun BannerCarousel() {
     ) { page ->
         val banner = Banners[page]
         Box(Modifier.fillMaxSize()) {
-            Image(
-                painter = painterResource(banner.imageRes),
+            MofukeyImage(
+                key = banner.imageKey,
                 contentDescription = banner.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -416,7 +414,7 @@ private fun PostCard(post: FeedItem, onMessage: (String) -> Unit) {
                 MofukeyAvatar(
                     size = 46.dp,
                     frame = post.user.frame,
-                    imageRes = post.user.avatarRes,
+                    imageKey = post.user.avatarKey,
                     initial = post.user.name,
                     contentDescription = "${post.user.name}的头像",
                 )
@@ -462,15 +460,15 @@ private fun PostCard(post: FeedItem, onMessage: (String) -> Unit) {
             )
 
             when {
-                post.videoRes != null -> {
+                post.videoKey != null -> {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(16f / 9f)
                             .clip(MochiRoundedRectangle(20.dp)),
                     ) {
-                        Image(
-                            painter = painterResource(post.videoRes),
+                        MofukeyImage(
+                            key = post.videoKey,
                             contentDescription = "视频封面",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
@@ -510,9 +508,9 @@ private fun PostCard(post: FeedItem, onMessage: (String) -> Unit) {
                     }
                 }
 
-                post.imageRes != null -> {
-                    Image(
-                        painter = painterResource(post.imageRes),
+                post.imageKey != null -> {
+                    MofukeyImage(
+                        key = post.imageKey,
                         contentDescription = "帖子图片",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
@@ -607,8 +605,8 @@ internal fun CirclesScreen(onMessage: (String) -> Unit) {
                         title = board.name,
                         subtitle = "${board.description}\n${board.members} 成员  ${board.posts} 帖子",
                         leading = {
-                            Image(
-                                painter = painterResource(board.imageRes),
+                            MofukeyImage(
+                                key = board.imageKey,
                                 contentDescription = board.name,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
@@ -707,7 +705,7 @@ private fun ChatList(onMessage: (String) -> Unit) {
                     MofukeyAvatar(
                         size = 46.dp,
                         frame = conversation.user.frame,
-                        imageRes = conversation.user.avatarRes,
+                        imageKey = conversation.user.avatarKey,
                         initial = conversation.user.name,
                         contentDescription = "${conversation.user.name}的头像",
                     )

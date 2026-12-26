@@ -18,7 +18,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -35,7 +34,7 @@ internal fun MofukeyAvatar(
     size: Dp = 44.dp,
     frame: AvatarFrame = AvatarFrame.None,
     image: ImageBitmap? = null,
-    imageRes: Int? = null,
+    imageKey: String? = null,
     initial: String = "M",
     contentDescription: String? = null,
 ) {
@@ -71,8 +70,8 @@ internal fun MofukeyAvatar(
                 modifier = Modifier.fillMaxSize(),
             )
 
-            imageRes != null -> Image(
-                painter = painterResource(imageRes),
+            imageKey != null -> MofukeyImage(
+                key = imageKey,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),

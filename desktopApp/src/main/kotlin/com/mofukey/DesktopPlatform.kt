@@ -1,0 +1,159 @@
+package com.mofukey
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import java.awt.Color
+import java.awt.FileDialog
+import java.awt.Frame
+import java.awt.RenderingHints
+import java.awt.image.BufferedImage
+import java.io.File
+import java.util.Properties
+import javax.imageio.ImageIO
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.jetbrains.skia.Image
+
+class DesktopKeyValueStore(private val file: File) : KeyValueStore {
+    private val properties = Properties().apply {
+        if (file.exists()) {
+            runCatching { file.inputStream().use(::load) }
+        }
+    }
+
+    override fun getString(key: String, default: String?): String? = properties.getProperty(key) ?: default
+
+    override fun getInt(key: String, default: Int): Int =
+        properties.getProperty(key)?.toIntOrNull() ?: default
+
+    override fun getFloat(key: String, default: Float): Float =
+        properties.getProperty(key)?.toFloatOrNull() ?: default
+
+    override fun getBoolean(key: String, default: Boolean): Boolean =
+        properties.getProperty(key)?.toBooleanStrictOrNull() ?: default
+
+    override fun getStringSet(key: String, default: Set<String>): Set<String> {
+        val raw = properties.getProperty(key) ?: return default
+        if (raw.isEmpty()) return emptySet()
+        return raw.split(SetSeparator).filter { it.isNotEmpty() }.toSet()
+    }
+
+    override fun putString(key: String, value: String) {
+        properties.setProperty(key, value)
+        save()
+    }
+
+    override fun putInt(key: String, value: Int) = putString(key, value.toString())
+
+    override fun putFloat(key: String, value: Float) = putString(key, value.toString())
+
+    override fun putBoolean(key: String, value: Boolean) = putString(key, value.toString())
+
+    override fun putStringSet(key: String, value: Set<String>) {
+        properties.setProperty(key, value.joinToString(SetSeparator))
+        save()
+    }
+
+    override fun remove(vararg keys: String) {
+        keys.forEach(properties::remove)
+        save()
+    }
+
+    private fun save() {
+        runCatching {
+            file.parentFile?.mkdirs()
+            file.outputStream().use { output -> properties.store(output, "Mofukey settings") }
+        }
+    }
+
+    private companion object {
+        const val SetSeparator = "\u001F"
+    }
+}
+
+class DesktopPlatformImages : PlatformImages {
+    @Composable
+    override fun rememberSampleImage(key: String): ImageBitmap? = remember(key) {
+        runCatching {
+            val stream = DesktopPlatformImages::class.java.classLoader.getResourceAsStream("images/$key.jpg")
+                ?: return@runCatching null
+            Image.makeFromEncoded(stream.use { it.readBytes() }).toComposeImageBitmap()
+        }.getOrNull()
+    }
+
+    @Composable
+    override fun rememberLocalImage(path: String?): ImageBitmap? {
+        val bitmap by produceState<ImageBitmap?>(initialValue = null, path) {
+            value = withContext(Dispatchers.IO) {
+                path?.let { file ->
+                    runCatching {
+                        val bytes = File(file).takeIf { it.exists() }?.readBytes() ?: return@runCatching null
+                        Image.makeFromEncoded(bytes).toComposeImageBitmap()
+                    }.getOrNull()
+                }
+            }
+        }
+        return bitmap
+    }
+}
+
+class DesktopProfileImagePicker : ProfileImagePicker {
+    override fun pick(kind: ProfileImageKind, onResult: (ProfileImagePickResult) -> Unit) {
+        try {
+            val dialog = FileDialog(null as Frame?, "选择图片", FileDialog.LOAD)
+            dialog.setFilenameFilter { _, name ->
+                val lower = name.lowercase()
+                lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png") ||
+                    lower.endsWith(".webp") || lower.endsWith(".bmp")
+            }
+            dialog.isVisible = true
+            val name = dialog.file
+            val directory = dialog.directory
+            if (name == null || directory == null) {
+                onResult(ProfileImagePickResult.Cancelled)
+                return
+            }
+            val source = File(directory, name)
+            val avatar = kind == ProfileImageKind.Avatar
+            val destination = File(dataDirectory(), if (avatar) "avatar.jpg" else "cover.jpg")
+            val maxDimension = if (avatar) 640 else 1600
+            val original = ImageIO.read(source)
+            if (original == null) {
+                onResult(ProfileImagePickResult.Failed)
+                return
+            }
+            val target = scaleToJpeg(original, maxDimension)
+            destination.parentFile?.mkdirs()
+            val written = ImageIO.write(target, "jpg", destination)
+            onResult(if (written) ProfileImagePickResult.Picked(destination.absolutePath) else ProfileImagePickResult.Failed)
+        } catch (_: Throwable) {
+            onResult(ProfileImagePickResult.Failed)
+        }
+    }
+
+    private fun scaleToJpeg(source: BufferedImage, maxDimension: Int): BufferedImage {
+        val longest = maxOf(source.width, source.height)
+        val scale = if (longest > maxDimension) maxDimension.toFloat() / longest else 1f
+        val width = (source.width * scale).roundToInt().coerceAtLeast(1)
+        val height = (source.height * scale).roundToInt().coerceAtLeast(1)
+        val target = BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)
+        val graphics = target.createGraphics()
+        try {
+            graphics.color = Color.WHITE
+            graphics.fillRect(0, 0, width, height)
+            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+            graphics.drawImage(source, 0, 0, width, height, null)
+        } finally {
+            graphics.dispose()
+        }
+        return target
+    }
+
+    private fun dataDirectory(): File =
+        File(System.getProperty("user.home"), ".mofukey")
+}

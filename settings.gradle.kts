@@ -15,4 +15,9 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Mofukey"
-include(":app")
+if (providers.gradleProperty("desktopOnly").orNull == "true") {
+    include(":desktopApp")
+} else {
+    include(":app")
+    include(":desktopApp")
+}

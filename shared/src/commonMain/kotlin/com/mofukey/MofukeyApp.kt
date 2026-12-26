@@ -6,7 +6,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,9 +37,9 @@ private const val AboutRoute = "me/about"
 
 @Composable
 fun MofukeyApp() {
-    val context = LocalContext.current
-    val settingsState = remember { MofukeySettingsState(context) }
-    val profileState = remember { MofukeyProfileState(context) }
+    val store = LocalKeyValueStore.current
+    val settingsState = remember { MofukeySettingsState(store) }
+    val profileState = remember { MofukeyProfileState(store) }
     val settings = settingsState.settings
     val materials = remember(settings) { settings.toMaterials() }
 

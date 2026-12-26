@@ -1,5 +1,30 @@
 # 更新记录
 
+## v0.0.6 - 2026-12-26
+
+加入桌面端与多平台自动发布。
+
+### Added
+
+- 把全部界面源码抽到 `shared/src/commonMain/kotlin`，Android 与桌面端共用同一套 Compose 页面。
+- 新增 `desktopApp` 模块，使用 Compose Desktop 和 Mochi desktop 变体构建 Windows / macOS / Linux 桌面应用。
+- 新增桌面端本地存储（`java.util.Properties`）、图片解码（Skia）和文件选择器。
+- 新增 `desktopOnly` Gradle 开关，桌面构建不需要 Android SDK。
+- 发布工作流拆成版本、Android、桌面和 Release 四个 Job；桌面使用 Ubuntu / Windows / macOS 矩阵。
+- GitHub Release 同时附加 Android APK 与 Linux `tar.gz`、Windows `zip`、macOS `zip` 桌面产物。
+
+### Changed
+
+- Android 端改用平台接口注入存储、图片解码和照片选择器，界面代码不再直接引用 Android API 或资源 ID。
+- Android 与桌面共用示例图片资源键，Android 通过 drawable 映射，桌面通过 classpath 资源加载。
+
+### Tests
+
+- `./gradlew :app:assembleDebug`：Android 构建成功。
+- `./gradlew :desktopApp:compileKotlin`：桌面编译成功。
+- 使用 JDK 21 执行 `:desktopApp:createDistributable`：Linux 可运行目录生成成功。
+- 在 Xvfb + 软件渲染环境启动桌面版，并截图验证主页、我的和商店页面。
+
 ## v0.0.5 - 2026-12-26
 
 补齐主页、圈子、消息和「我的」页的内容与装扮系统。

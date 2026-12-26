@@ -56,7 +56,7 @@ internal fun ShopScreen(
                         size = 64.dp,
                         frame = profile.frame,
                         image = avatar,
-                        imageRes = if (avatar == null) R.drawable.avatar_1 else null,
+                        imageKey = if (avatar == null) "avatar_1" else null,
                         initial = profile.displayName,
                         contentDescription = "当前头像",
                     )

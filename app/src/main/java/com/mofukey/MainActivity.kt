@@ -3,6 +3,10 @@ package com.mofukey
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import android.content.Context
 import ui.feice.mochi.utils.mochiEnableEdgeToEdge
 
 class MainActivity : ComponentActivity() {
@@ -10,6 +14,20 @@ class MainActivity : ComponentActivity() {
         // 必须在 super.onCreate 前调用，由 Mochi 接管透明系统栏与页面安全区。
         mochiEnableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { MofukeyApp() }
+        setContent {
+            val context = LocalContext.current.applicationContext
+            val store = remember {
+                AndroidKeyValueStore(context.getSharedPreferences("mofukey", Context.MODE_PRIVATE))
+            }
+            val images = remember { AndroidPlatformImages(context) }
+            val imagePicker = rememberAndroidProfileImagePicker()
+            CompositionLocalProvider(
+                LocalKeyValueStore provides store,
+                LocalPlatformImages provides images,
+                LocalProfileImagePicker provides imagePicker,
+            ) {
+                MofukeyApp()
+            }
+        }
     }
 }

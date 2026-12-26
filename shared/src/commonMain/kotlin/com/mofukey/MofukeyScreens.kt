@@ -1,8 +1,5 @@
 package com.mofukey
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -23,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,12 +29,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.launch
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
@@ -248,45 +240,8 @@ internal fun SettingsScreen(
     onOpenProfileEdit: () -> Unit,
     onMessage: (String) -> Unit,
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var importingAvatar by remember { mutableStateOf(false) }
-    var importingCover by remember { mutableStateOf(false) }
+    val imagePicker = LocalProfileImagePicker.current
     var confirmResetImages by remember { mutableStateOf(false) }
-
-    val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) {
-            importingAvatar = true
-            scope.launch {
-                val destination = profileImageFile(context, AvatarFileName)
-                val saved = importProfileImage(context, uri, destination, AvatarMaxDimension)
-                if (saved) {
-                    profileState.setAvatar(destination.absolutePath)
-                    onMessage("头像已更新")
-                } else {
-                    onMessage("头像读取失败，请换一张图片")
-                }
-                importingAvatar = false
-            }
-        }
-    }
-
-    val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) {
-            importingCover = true
-            scope.launch {
-                val destination = profileImageFile(context, CoverFileName)
-                val saved = importProfileImage(context, uri, destination, CoverMaxDimension)
-                if (saved) {
-                    profileState.setCover(destination.absolutePath)
-                    onMessage("背景图已更新")
-                } else {
-                    onMessage("背景图读取失败，请换一张图片")
-                }
-                importingCover = false
-            }
-        }
-    }
 
     MochiLazyCompactTitleScaffold(
         title = "设置",
@@ -323,24 +278,36 @@ internal fun SettingsScreen(
                     title = "更换头像",
                     leading = { MochiLucideIcon("user-round") },
                     chevron = true,
-                    enabled = !importingAvatar && !importingCover,
-                    loading = importingAvatar,
                     onClick = {
-                        avatarPicker.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                        )
+                        imagePicker.pick(ProfileImageKind.Avatar) { result ->
+                            when (result) {
+                                is ProfileImagePickResult.Picked -> {
+                                    profileState.setAvatar(result.path)
+                                    onMessage("头像已更新")
+                                }
+
+                                ProfileImagePickResult.Cancelled -> Unit
+                                ProfileImagePickResult.Failed -> onMessage("头像读取失败，请换一张图片")
+                            }
+                        }
                     },
                 )
                 MochiListRow(
                     title = "更换背景图",
                     leading = { MochiLucideIcon("image") },
                     chevron = true,
-                    enabled = !importingAvatar && !importingCover,
-                    loading = importingCover,
                     onClick = {
-                        coverPicker.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                        )
+                        imagePicker.pick(ProfileImageKind.Cover) { result ->
+                            when (result) {
+                                is ProfileImagePickResult.Picked -> {
+                                    profileState.setCover(result.path)
+                                    onMessage("背景图已更新")
+                                }
+
+                                ProfileImagePickResult.Cancelled -> Unit
+                                ProfileImagePickResult.Failed -> onMessage("背景图读取失败，请换一张图片")
+                            }
+                        }
                     },
                 )
                 MochiListRow(
@@ -357,7 +324,7 @@ internal fun SettingsScreen(
         visible = confirmResetImages,
         onDismissRequest = { confirmResetImages = false },
         title = "恢复默认头像和背景？",
-        message = "已选择的头像和背景图会从本机移除。",
+        message = "头像和背景会恢复为默认显示。",
         actions = persistentListOf(
             MochiDialogAction("取消", MochiDialogActionRole.Cancel),
             MochiDialogAction("恢复", MochiDialogActionRole.Destructive) {
