@@ -1,5 +1,14 @@
 # 更新记录
 
+## v0.0.7 - 2026-12-26
+
+修复 macOS 自动构建矩阵。
+
+### Fixed
+
+- macOS 桌面任务改用 `macos-15-intel`，避开 GitHub arm64 macOS 运行器的长时间排队。
+- Android、Linux、Windows、macOS 与最终 Release 任务继续由同一矩阵发布。
+
 ## v0.0.6 - 2026-12-26
 
 加入桌面端与多平台自动发布。
