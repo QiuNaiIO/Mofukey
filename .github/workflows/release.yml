@@ -1,0 +1,62 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Compute automatic version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          count="$(git rev-list --count HEAD)"
+          version="0.0.${count}"
+          echo "code=${count}" >> "$GITHUB_OUTPUT"
+          echo "name=${version}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${version}" >> "$GITHUB_OUTPUT"
+          echo "Mofukey v${version}"
+
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug --console=plain --no-daemon
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk "Mofukey-${{ steps.version.outputs.tag }}-debug.apk"
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: Mofukey ${{ steps.version.outputs.tag }}
+          files: Mofukey-${{ steps.version.outputs.tag }}-debug.apk
+          generate_release_notes: true
+          fail_on_unmatched_files: true
