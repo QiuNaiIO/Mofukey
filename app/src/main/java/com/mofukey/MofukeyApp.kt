@@ -1,53 +1,78 @@
 package com.mofukey
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiTabItem
+import ui.feice.mochi.basic.MochiToastHost
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.rememberMochiToastState
 import ui.feice.mochi.effect.overscroll.ProvideMochiOverscroll
 import ui.feice.mochi.icons.MochiIconStyle
 import ui.feice.mochi.icons.MochiLucideIcon
-import ui.feice.mochi.list.MochiListRow
-import ui.feice.mochi.list.MochiListSection
-import ui.feice.mochi.navigation.MochiBackButton
 import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
-import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
 import ui.feice.mochi.navigation.MochiNavHost
 import ui.feice.mochi.navigation.MochiTabScaffold
 import ui.feice.mochi.navigation.rememberMochiNavigator
-import ui.feice.mochi.theme.ColorSchemeMode
 import ui.feice.mochi.theme.MochiTheme
-import ui.feice.mochi.theme.ThemeController
+import ui.feice.mochi.theme.prominent
 
 private const val Root = "root"
-private const val Profile = "me/profile"
-private const val Settings = "me/settings"
-private const val About = "me/about"
+private const val ThemeRoute = "me/theme"
+private const val SettingsRoute = "me/settings"
+private const val AboutRoute = "me/about"
 
 @Composable
 fun MofukeyApp() {
-    val controller = remember { ThemeController(ColorSchemeMode.MonetSystem) }
+    val context = LocalContext.current
+    val settingsState = remember { MofukeySettingsState(context) }
+    val profileState = remember { MofukeyProfileState(context) }
+    val settings = settingsState.settings
+    val materials = remember(settings) { settings.toMaterials() }
 
-    MochiTheme(controller = controller) {
+    MochiTheme(controller = settingsState.controller, materials = materials) {
         val nav = rememberMochiNavigator(Root)
+        val toast = rememberMochiToastState()
 
         ProvideMochiOverscroll {
             MochiNavHost(nav, Modifier.fillMaxSize()) { route ->
                 when (route) {
-                    Root -> MofukeyTabs(onOpen = { nav.push(it) })
-                    Profile -> PlaceholderScreen(title = "个人资料")
-                    Settings -> PlaceholderScreen(title = "设置")
-                    About -> PlaceholderScreen(title = "关于")
+                    Root -> MofukeyTabs(
+                        profileState = profileState,
+                        onOpen = { nav.push(it) },
+                    )
+
+                    ThemeRoute -> ThemeScreen(
+                        settingsState = settingsState,
+                        onMessage = { toast.show(it) },
+                    )
+
+                    SettingsRoute -> SettingsScreen(
+                        profileState = profileState,
+                        onOpenTheme = { nav.push(ThemeRoute) },
+                        onMessage = { toast.show(it) },
+                    )
+
+                    AboutRoute -> AboutScreen()
                 }
             }
+            MochiToastHost(toast)
         }
     }
 }
 
 @Composable
-private fun MofukeyTabs(onOpen: (String) -> Unit) {
+private fun MofukeyTabs(
+    profileState: MofukeyProfileState,
+    onOpen: (String) -> Unit,
+) {
     val tabs = remember {
         persistentListOf(
             tabItem(label = "主页", icon = "house"),
@@ -59,13 +84,14 @@ private fun MofukeyTabs(onOpen: (String) -> Unit) {
 
     MochiTabScaffold(items = tabs, modifier = Modifier.fillMaxSize()) { index ->
         when (index) {
-            0 -> BlankTab(title = "主页")
-            1 -> BlankTab(title = "圈子")
-            2 -> BlankTab(title = "消息")
+            0 -> RootPage(title = "主页") {}
+            1 -> RootPage(title = "圈子") {}
+            2 -> RootPage(title = "消息") {}
             else -> MeScreen(
-                onOpenProfile = { onOpen(Profile) },
-                onOpenSettings = { onOpen(Settings) },
-                onOpenAbout = { onOpen(About) },
+                profileState = profileState,
+                onOpenTheme = { onOpen(ThemeRoute) },
+                onOpenSettings = { onOpen(SettingsRoute) },
+                onOpenAbout = { onOpen(AboutRoute) },
             )
         }
     }
@@ -82,50 +108,22 @@ private fun tabItem(label: String, icon: String) = MochiTabItem(
 )
 
 @Composable
-private fun BlankTab(title: String) {
-    MochiLazyLargeTitleScaffold(title = title) {
-        // 内容留给后续页面
-    }
-}
-
-@Composable
-private fun MeScreen(
-    onOpenProfile: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onOpenAbout: () -> Unit,
-) {
-    MochiLazyCompactTitleScaffold(title = "我的") {
-        item {
-            MochiListSection(header = "导航") {
-                MochiListRow(
-                    title = "个人资料",
-                    leading = { MochiLucideIcon("user-round") },
-                    chevron = true,
-                    onClick = onOpenProfile,
-                )
-                MochiListRow(
-                    title = "设置",
-                    leading = { MochiLucideIcon("settings") },
-                    chevron = true,
-                    onClick = onOpenSettings,
-                )
-                MochiListRow(
-                    title = "关于",
-                    leading = { MochiLucideIcon("info") },
-                    chevron = true,
-                    onClick = onOpenAbout,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlaceholderScreen(title: String) {
+internal fun RootPage(title: String, content: LazyListScope.() -> Unit) {
     MochiLazyCompactTitleScaffold(
-        title = title,
-        navigationIcon = { MochiBackButton() },
-    ) {
-        // 内容留给后续页面
-    }
+        title = "",
+        navigationIcon = { RootTitle(title) },
+        content = content,
+    )
+}
+
+@Composable
+private fun RootTitle(title: String) {
+    Text(
+        text = title,
+        style = MochiTheme.textStyles.headlineSmall.prominent(),
+        color = MochiTheme.colorScheme.onSurface,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.semantics { heading() },
+    )
 }

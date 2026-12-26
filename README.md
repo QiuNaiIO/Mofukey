@@ -1,9 +1,19 @@
 # Mofukey
 
-一个基于 [Mochi Compose](https://github.com/QiuNaiIO/mochi-compose) 的 Android 空白项目。
+一个基于 [Mochi Compose](https://github.com/QiuNaiIO/mochi-compose) 的 Android 项目。
 当前已接入主题、导航宿主、越界回弹与四栏根标签：
-「主页、圈子、消息、我的」。其中「我的」页包含三个 Mochi 导航入口，
-其余页面正文保持为空。
+「主页、圈子、消息、我的」。
+
+「我的」页包含封面卡片、半叠封面下沿的圆形头像，以及「主题、设置、关于」导航：
+
+- **主题**：外观模式、壁纸取色、任意主题色、色板风格、对比度、纯黑背景。
+- **液态玻璃**：开关、标准 / 厚实 / 毛玻璃、自动明暗适配、染色颜色。
+- **图形**：顶栏滚动边缘、图形档位、GLSL 与旧系统完整折射设置。
+- **设置**：通过系统照片选择器自定义头像与背景图，支持恢复默认。
+- **关于**：项目介绍、仓库地址与人员名单。
+
+主题设置会实时生效并保存到本机；头像和背景图会压缩后保存在应用私有目录，
+不需要额外存储权限。
 
 首个版本为 `v0.0.1`。
 
@@ -41,8 +51,11 @@ versionCode = <git rev-list --count HEAD>
 
 ## 代码入口
 
-- `app/src/main/java/com/mofukey/MainActivity.kt`：应用入口与空白首页
-- `app/src/main/java/com/mofukey/MofukeyApp.kt`：根标签栏与「我的」页导航
+- `app/src/main/java/com/mofukey/MainActivity.kt`：应用入口
+- `app/src/main/java/com/mofukey/MofukeyApp.kt`：主题接入、根导航与标签栏
+- `app/src/main/java/com/mofukey/MofukeyScreens.kt`：我的、主题、设置与关于页面
+- `app/src/main/java/com/mofukey/MofukeyStores.kt`：主题设置与头像背景状态存储
+- `app/src/main/java/com/mofukey/ProfileImages.kt`：图片选择后的压缩与读取
 - `app/build.gradle.kts`：Mochi 依赖、Android 配置与自动版本号
 - `app/src/main/res/values/themes.xml`：启动阶段主题
 - `.github/workflows/release.yml`：自动构建与 GitHub Release
