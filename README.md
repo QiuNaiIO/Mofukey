@@ -4,12 +4,19 @@
 当前已接入主题、导航宿主、越界回弹与四栏根标签：
 「主页、圈子、消息、我的」。
 
-「我的」页包含封面卡片、半叠封面下沿的圆形头像，以及「主题、设置、关于」导航：
+- **主页**：顶栏按钮组搜索与展开动效、轮播图、图片 / 视频帖子流和互动栏。
+- **圈子**：热门板块列表，支持加入和退出。
+- **消息**：顶部分段滑块切换「官方消息 / 聊天」，列表显示会员、名字标志和头像框。
+- **我的**：164dp 封面、96dp 半叠头像、个人资料摘要与「主题、商店、设置、关于」导航。
+
+「我的」页包含封面卡片、半叠封面下沿的圆形头像，以及「主题、商店、设置、关于」导航：
 
 - **主题**：外观模式、壁纸取色、任意主题色、色板风格、对比度、纯黑背景。
 - **液态玻璃**：开关、标准 / 厚实 / 毛玻璃、自动明暗适配、染色颜色。
 - **图形**：顶栏滚动边缘、图形档位、GLSL 与旧系统完整折射设置。
-- **设置**：通过系统照片选择器自定义头像与背景图，支持恢复默认。
+- **标签栏**：标签文字样式、宽屏侧栏、悬浮侧栏、滚动收起、滑动切换和果冻动效。
+- **商店**：用本地演示金币兑换头像框、称号、会员和名字后缀标志。
+- **设置**：通过系统照片选择器自定义头像与背景图，编辑昵称与个人简介。
 - **关于**：项目介绍、仓库地址与人员名单。
 
 主题设置会实时生效并保存到本机；头像和背景图会压缩后保存在应用私有目录，
@@ -54,6 +61,10 @@ versionCode = <git rev-list --count HEAD>
 - `app/src/main/java/com/mofukey/MainActivity.kt`：应用入口
 - `app/src/main/java/com/mofukey/MofukeyApp.kt`：主题接入、根导航与标签栏
 - `app/src/main/java/com/mofukey/MofukeyScreens.kt`：我的、主题、设置与关于页面
+- `app/src/main/java/com/mofukey/MofukeyShopScreens.kt`：商店与个人资料编辑
+- `app/src/main/java/com/mofukey/MofukeyFeedScreens.kt`：主页、圈子与消息
+- `app/src/main/java/com/mofukey/MofukeyComponents.kt`：头像框、称号、会员和名字标志
+- `app/src/main/java/com/mofukey/MofukeyProfileModels.kt`：个人资料与商店数据模型
 - `app/src/main/java/com/mofukey/MofukeyStores.kt`：主题设置与头像背景状态存储
 - `app/src/main/java/com/mofukey/ProfileImages.kt`：图片选择后的压缩与读取
 - `app/build.gradle.kts`：Mochi 依赖、Android 配置与自动版本号

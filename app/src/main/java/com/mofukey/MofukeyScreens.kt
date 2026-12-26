@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -66,20 +68,31 @@ private val PaletteLabels = persistentListOf("色调点缀", "表现力", "鲜�
 private val GlassLabels = persistentListOf("标准", "厚实", "毛玻璃")
 private val TopBarLabels = persistentListOf("渐变模糊", "毛玻璃", "实心渐隐", "半透明渐隐")
 private val GraphicsLabels = persistentListOf("省电", "平衡", "增强")
+private val TabLabelLabels = persistentListOf("完整标签", "仅选中文字", "仅图标")
 
 @Composable
 internal fun MeScreen(
     profileState: MofukeyProfileState,
     onOpenTheme: () -> Unit,
+    onOpenShop: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAbout: () -> Unit,
 ) {
     val avatar = rememberProfileImage(profileState.avatarPath)
     val cover = rememberProfileImage(profileState.coverPath)
+    val profile = profileState.profile
 
     RootPage(title = "我的") {
         item {
-            ProfileHeader(avatar = avatar, cover = cover)
+            ProfileHeader(
+                avatar = avatar,
+                cover = cover,
+                frame = profile.frame,
+                initial = profile.displayName,
+            )
+        }
+        item {
+            ProfileSummary(profile)
         }
         item {
             MochiListSection(header = "导航") {
@@ -89,6 +102,13 @@ internal fun MeScreen(
                     leading = { MochiLucideIcon("palette") },
                     chevron = true,
                     onClick = onOpenTheme,
+                )
+                MochiListRow(
+                    title = "商店",
+                    subtitle = "头像框、称号、会员与名字标志",
+                    leading = { MochiLucideIcon("gem") },
+                    chevron = true,
+                    onClick = onOpenShop,
                 )
                 MochiListRow(
                     title = "设置",
@@ -110,17 +130,22 @@ internal fun MeScreen(
 }
 
 @Composable
-private fun ProfileHeader(avatar: ImageBitmap?, cover: ImageBitmap?) {
+private fun ProfileHeader(
+    avatar: ImageBitmap?,
+    cover: ImageBitmap?,
+    frame: AvatarFrame,
+    initial: String,
+) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(252.dp),
+            .height(216.dp),
     ) {
         MochiListCard(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .height(200.dp),
+                .height(164.dp),
             showDividers = false,
             animateHeight = false,
         ) {
@@ -141,31 +166,55 @@ private fun ProfileHeader(avatar: ImageBitmap?, cover: ImageBitmap?) {
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .offset(x = (-24).dp, y = 148.dp)
+                .offset(x = (-52).dp, y = 112.dp)
                 .size(104.dp)
                 .clip(CircleShape)
                 .background(MochiTheme.colorScheme.background)
-                .padding(4.dp)
-                .clip(CircleShape)
-                .background(MochiTheme.colorScheme.primaryContainer)
-                .semantics { contentDescription = "我的头像" },
+                .padding(4.dp),
             contentAlignment = Alignment.Center,
         ) {
-            if (avatar != null) {
-                Image(
-                    bitmap = avatar,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                Text(
-                    text = "M",
-                    style = MochiTheme.textStyles.headlineMedium.prominent(),
-                    color = MochiTheme.colorScheme.onPrimaryContainer,
-                )
+            MofukeyAvatar(
+                size = 96.dp,
+                frame = frame,
+                image = avatar,
+                initial = initial,
+                contentDescription = "我的头像",
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProfileSummary(profile: MofukeyProfile) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = profile.displayName,
+                style = MochiTheme.textStyles.headlineSmall.prominent(),
+                color = MochiTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (profile.nameMark != NameMark.None) {
+                Spacer(Modifier.width(4.dp))
+                NameMarkBadge(profile.nameMark)
+            }
+            if (profile.membership != MemberTier.Free) {
+                Spacer(Modifier.width(8.dp))
+                MembershipBadge(profile.membership)
             }
         }
+        Spacer(Modifier.height(6.dp))
+        TitleBadge(profile.title)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = profile.bio,
+            style = MochiTheme.textStyles.body,
+            color = MochiTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -196,6 +245,7 @@ private fun DefaultCoverArt() {
 internal fun SettingsScreen(
     profileState: MofukeyProfileState,
     onOpenTheme: () -> Unit,
+    onOpenProfileEdit: () -> Unit,
     onMessage: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -242,6 +292,17 @@ internal fun SettingsScreen(
         title = "设置",
         navigationIcon = { MochiBackButton() },
     ) {
+        item {
+            MochiListSection(header = "个人资料") {
+                MochiListRow(
+                    title = "编辑资料",
+                    subtitle = "昵称与个人简介",
+                    leading = { MochiLucideIcon("user-round") },
+                    chevron = true,
+                    onClick = onOpenProfileEdit,
+                )
+            }
+        }
         item {
             MochiListSection(header = "组件外观") {
                 MochiListRow(
@@ -582,6 +643,82 @@ internal fun ThemeScreen(
         }
 
         item {
+            MochiListSection(
+                header = "标签栏",
+                footer = "自定义底部标签栏的文字样式、宽屏侧栏和切换行为。",
+            ) {
+                MochiListPickerRow(
+                    title = "标签样式",
+                    options = TabLabelLabels,
+                    selectedIndex = settings.tabLabelMode.ordinal,
+                    onSelect = { index ->
+                        settingsState.update { it.copy(tabLabelMode = TabLabelMode.entries[index]) }
+                    },
+                )
+                MochiListRow(
+                    title = "宽屏自动切换侧栏",
+                    subtitle = "宽度达到中等屏幕时改用侧栏",
+                    trailing = {
+                        MochiSwitch(
+                            checked = settings.tabAdaptiveNavigation,
+                            onCheckedChange = { enabled ->
+                                settingsState.update { it.copy(tabAdaptiveNavigation = enabled) }
+                            },
+                        )
+                    },
+                )
+                MochiListRow(
+                    title = "悬浮侧栏",
+                    subtitle = "宽屏侧栏改为居中悬浮容器",
+                    enabled = settings.tabAdaptiveNavigation,
+                    trailing = {
+                        MochiSwitch(
+                            checked = settings.tabFloatingRail,
+                            onCheckedChange = { enabled ->
+                                settingsState.update { it.copy(tabFloatingRail = enabled) }
+                            },
+                            enabled = settings.tabAdaptiveNavigation,
+                        )
+                    },
+                )
+                MochiListRow(
+                    title = "滚动时收起标签栏",
+                    trailing = {
+                        MochiSwitch(
+                            checked = settings.tabCollapseOnScroll,
+                            onCheckedChange = { enabled ->
+                                settingsState.update { it.copy(tabCollapseOnScroll = enabled) }
+                            },
+                        )
+                    },
+                )
+                MochiListRow(
+                    title = "左右滑动切换页面",
+                    trailing = {
+                        MochiSwitch(
+                            checked = settings.tabSwipeEnabled,
+                            onCheckedChange = { enabled ->
+                                settingsState.update { it.copy(tabSwipeEnabled = enabled) }
+                            },
+                        )
+                    },
+                )
+                MochiListRow(
+                    title = "标签果冻动效",
+                    subtitle = "关闭后选中块直接平移",
+                    trailing = {
+                        MochiSwitch(
+                            checked = settings.tabMotionEnabled,
+                            onCheckedChange = { enabled ->
+                                settingsState.update { it.copy(tabMotionEnabled = enabled) }
+                            },
+                        )
+                    },
+                )
+            }
+        }
+
+        item {
             MochiListSection {
                 MochiListRow(
                     title = "恢复默认主题",
@@ -631,9 +768,9 @@ internal fun AboutScreen() {
                     )
                     Text(
                         text = "一个基于 Mochi Compose 构建的移动端社区客户端。" +
-                            "当前版本已接入主页、圈子、消息、我的四栏导航，" +
-                            "支持主题配色、液态玻璃、头像与背景自定义；" +
-                            "社区与聊天功能会在后续版本继续完善。",
+                            "当前已接入主页、圈子、消息、我的四栏导航，" +
+                            "提供帖子与轮播、圈子板块、官方消息与聊天列表，" +
+                            "并支持主题配色、液态玻璃、头像与背景、头像框、称号、会员和装扮商店。",
                         style = MochiTheme.textStyles.body,
                         color = MochiTheme.colorScheme.onSurfaceVariant,
                     )

@@ -1,0 +1,197 @@
+package com.mofukey
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.icons.MochiLucideIcon
+import ui.feice.mochi.shape.MochiCapsule
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.theme.prominent
+
+@Composable
+internal fun MofukeyAvatar(
+    modifier: Modifier = Modifier,
+    size: Dp = 44.dp,
+    frame: AvatarFrame = AvatarFrame.None,
+    image: ImageBitmap? = null,
+    imageRes: Int? = null,
+    initial: String = "M",
+    contentDescription: String? = null,
+) {
+    val frameBrush = frame.brush()
+    val base = modifier
+        .size(size)
+        .then(
+            if (contentDescription != null) {
+                Modifier.semantics { this.contentDescription = contentDescription }
+            } else {
+                Modifier
+            },
+        )
+    val outer = if (frameBrush != null) {
+        base
+            .background(frameBrush, CircleShape)
+            .padding(3.dp)
+    } else {
+        base
+    }
+
+    Box(
+        modifier = outer
+            .clip(CircleShape)
+            .background(MochiTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            image != null -> Image(
+                bitmap = image,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+
+            imageRes != null -> Image(
+                painter = painterResource(imageRes),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+
+            else -> Text(
+                text = initial.take(1).uppercase(),
+                style = if (size >= 72.dp) {
+                    MochiTheme.textStyles.headlineMedium.prominent()
+                } else {
+                    MochiTheme.textStyles.navTitle.prominent()
+                },
+                color = MochiTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun NameMarkBadge(mark: NameMark, modifier: Modifier = Modifier) {
+    when {
+        mark.symbol != null -> Text(
+            text = mark.symbol,
+            style = MochiTheme.textStyles.footnote,
+            modifier = modifier.semantics { contentDescription = mark.label },
+        )
+
+        mark.glyph != null -> MochiLucideIcon(
+            name = mark.glyph,
+            size = 14.dp,
+            tint = MochiTheme.colorScheme.primary,
+            contentDescription = mark.label,
+            modifier = modifier,
+        )
+    }
+}
+
+@Composable
+internal fun MembershipBadge(tier: MemberTier, modifier: Modifier = Modifier) {
+    if (tier == MemberTier.Free) return
+    val annual = tier == MemberTier.Annual
+    val container = if (annual) MochiTheme.colorScheme.primaryContainer else MochiTheme.colorScheme.secondaryContainer
+    val content = if (annual) MochiTheme.colorScheme.onPrimaryContainer else MochiTheme.colorScheme.onSecondaryContainer
+
+    Row(
+        modifier = modifier
+            .clip(MochiCapsule)
+            .background(container)
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MochiLucideIcon("crown", size = 12.dp, tint = content)
+        Spacer(Modifier.width(3.dp))
+        Text(
+            text = tier.label,
+            style = MochiTheme.textStyles.labelSmall,
+            color = content,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+internal fun TitleBadge(title: String, modifier: Modifier = Modifier) {
+    if (title.isBlank()) return
+    Box(
+        modifier = modifier
+            .clip(MochiCapsule)
+            .background(MochiTheme.colorScheme.tertiaryContainer)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    ) {
+        Text(
+            text = title,
+            style = MochiTheme.textStyles.labelSmall,
+            color = MochiTheme.colorScheme.onTertiaryContainer,
+            maxLines = 1,
+        )
+    }
+}
+
+private fun AvatarFrame.brush(): Brush? = when (this) {
+    AvatarFrame.None -> null
+    AvatarFrame.Gold -> Brush.sweepGradient(
+        listOf(
+            Color(0xFFFFE49A),
+            Color(0xFFC9922E),
+            Color(0xFFFFF5C8),
+            Color(0xFFB77A16),
+            Color(0xFFFFE49A),
+        ),
+    )
+
+    AvatarFrame.Ocean -> Brush.sweepGradient(
+        listOf(
+            Color(0xFF8CE7FF),
+            Color(0xFF247BA0),
+            Color(0xFFB8F4FF),
+            Color(0xFF1E6091),
+            Color(0xFF8CE7FF),
+        ),
+    )
+
+    AvatarFrame.Sakura -> Brush.sweepGradient(
+        listOf(
+            Color(0xFFFFD1E0),
+            Color(0xFFE77FA3),
+            Color(0xFFFFF0F6),
+            Color(0xFFD65C87),
+            Color(0xFFFFD1E0),
+        ),
+    )
+
+    AvatarFrame.Neon -> Brush.sweepGradient(
+        listOf(
+            Color(0xFF52F5FF),
+            Color(0xFF8A5CFF),
+            Color(0xFFFF5CE1),
+            Color(0xFF52F5FF),
+            Color(0xFF8A5CFF),
+        ),
+    )
+}
