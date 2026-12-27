@@ -2,6 +2,7 @@ package com.mofukey
 
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -125,6 +126,9 @@ val LocalPlatformAppInfo = staticCompositionLocalOf<PlatformAppInfo> {
 val LocalPlatformUpdateClient = staticCompositionLocalOf<PlatformUpdateClient> {
     error("LocalPlatformUpdateClient 尚未提供")
 }
+
+/** 每次应用从后台回到前台或系统恢复页面时递增；0 表示首次启动。 */
+val LocalAppReopenCounter = compositionLocalOf { 0 }
 
 @Composable
 fun rememberProfileImage(path: String?): ImageBitmap? =

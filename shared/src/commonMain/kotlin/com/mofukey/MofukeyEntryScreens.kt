@@ -116,8 +116,8 @@ internal fun MofukeySplashScreen(onFinished: () -> Unit) {
         MochiButton(
             onClick = onFinished,
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 28.dp),
+                .align(Alignment.TopEnd)
+                .padding(top = 8.dp, end = 16.dp),
             style = MochiButtonStyle.Tonal,
         ) {
             Text("跳过")

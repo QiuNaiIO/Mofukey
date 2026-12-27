@@ -35,6 +35,7 @@ fun main() = application {
             LocalPlatformTilt provides tilt,
             LocalPlatformAppInfo provides appInfo,
             LocalPlatformUpdateClient provides updateClient,
+            LocalAppReopenCounter provides 0,
         ) {
             MofukeyApp()
         }

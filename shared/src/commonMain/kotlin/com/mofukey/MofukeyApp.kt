@@ -33,6 +33,7 @@ import ui.feice.mochi.navigation.MochiNavHost
 import ui.feice.mochi.navigation.MochiNavigationRailDefaults
 import ui.feice.mochi.navigation.MochiNavigationRailStyle
 import ui.feice.mochi.navigation.MochiTabScaffold
+import ui.feice.mochi.navigation.MochiTabScaffoldState
 import ui.feice.mochi.navigation.rememberMochiNavigator
 import ui.feice.mochi.navigation.rememberMochiTabScaffoldState
 import ui.feice.mochi.theme.MochiTheme
@@ -95,6 +96,14 @@ private fun MofukeyMain(
     val updateClient = LocalPlatformUpdateClient.current
     val appVersion = LocalPlatformAppInfo.current.versionName.ifBlank { "0.0.0" }
     val uriHandler = LocalUriHandler.current
+    val reopenCounter = LocalAppReopenCounter.current
+    val homeTabIndex = remember(state.settings.settings.tabOrder) {
+        val ordered = normalizedTabOrder(state.settings.settings.tabOrder).mapNotNull { key ->
+            MofukeyTab.entries.firstOrNull { it.key == key }
+        }
+        ordered.indexOf(MofukeyTab.Home).coerceAtLeast(0)
+    }
+    val tabState = rememberMochiTabScaffoldState(initialIndex = homeTabIndex)
     var startupUpdate by remember { mutableStateOf<UpdateCheckResult?>(null) }
 
     LaunchedEffect(pendingReview) {
@@ -114,10 +123,18 @@ private fun MofukeyMain(
         }
     }
 
+    LaunchedEffect(reopenCounter) {
+        if (reopenCounter > 0) {
+            nav.popToRootImmediately()
+            tabState.select(homeTabIndex)
+        }
+    }
+
     MochiNavHost(nav, Modifier.fillMaxSize()) { route ->
         when {
             route == Root -> MofukeyTabs(
                 state = state,
+                tabState = tabState,
                 onOpen = { nav.push(it) },
                 onMessage = { toast.show(it) },
             )
@@ -245,6 +262,7 @@ private fun MofukeyMain(
 @Composable
 private fun MofukeyTabs(
     state: MofukeyAppState,
+    tabState: MochiTabScaffoldState,
     onOpen: (String) -> Unit,
     onMessage: (String) -> Unit,
 ) {
@@ -281,8 +299,6 @@ private fun MofukeyTabs(
     } else {
         MochiNavigationRailStyle.Docked
     }
-    val tabState = rememberMochiTabScaffoldState()
-
     MochiTabScaffold(
         items = tabs,
         adaptiveNavigation = settings.tabAdaptiveNavigation,
