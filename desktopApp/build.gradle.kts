@@ -33,6 +33,7 @@ dependencies {
     implementation(compose.runtime)
     implementation(compose.foundation)
     implementation(compose.ui)
+    testImplementation(kotlin("test"))
 }
 
 compose.desktop {

@@ -212,6 +212,7 @@ internal fun UserProfileScreen(
     onOpenChat: (String) -> Unit,
     onOpenPost: (String) -> Unit,
     onOpenUserInfo: (String) -> Unit,
+    onOpenMedia: (String, Int) -> Unit,
     onMessage: (String) -> Unit,
 ) {
     val profile = state.profile.profile
@@ -531,6 +532,7 @@ internal fun UserProfileScreen(
                     profileState = state.profile,
                     onOpenProfile = { },
                     onOpenPost = { onOpenPost(posts[index].id) },
+                    onOpenMedia = onOpenMedia,
                     onMessage = onMessage,
                 )
             }
@@ -878,6 +880,7 @@ internal fun PostDetailScreen(
     state: MofukeyAppState,
     onOpenProfile: (String) -> Unit,
     onOpenComposer: (String) -> Unit,
+    onOpenMedia: (String, Int) -> Unit,
     onMessage: (String) -> Unit,
 ) {
     val post = state.social
@@ -1020,6 +1023,7 @@ internal fun PostDetailScreen(
                     socialState = social,
                     profileState = state.profile,
                     onOpenProfile = onOpenProfile,
+                    onOpenMedia = onOpenMedia,
                     showActions = false,
                     onMessage = onMessage,
                 )

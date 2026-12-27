@@ -7,6 +7,7 @@ Android、Windows、macOS 和 Linux 共用同一套 Compose 界面源码，各�
 
 - **主页**：搜索按钮在标题栏原位展开搜索栏并有展开动效、224dp 大图轮播和左右箭头；动态正文/图片点击进入详情，底部操作仅显示图标和数字；标签栏滚动收起时发布按钮隐藏，标签栏重新展开后再显示。
 - **动态详情与转帖**：点击动态进入详情页；顶部使用作者头像和名字；帖子下方显示圈子信息卡、热度 / 讨论、IP 属地和回复筛选；底部悬浮栏提供写评论、点赞、评论、收藏、转发，回复与转帖使用半屏底部面板；分享使用 MochiShareSheet。
+- **媒体展示**：图片、视频、GIF 共用同一媒体列表；单媒体按比例并限制最大高度；多媒体为最多 3 列 9 格，超过 9 个时第 9 格保留缩略图并显示 `+N`；点击任意媒体进入全屏查看器，定位到原始索引，支持左右切换、图片双击放大、双指缩放；Android 端视频使用原生播放控件与进度控制。
 - **发布动态**：选择圈子板块、编辑 Markdown、实时预览；有内容时退出会提供保存草稿 / 不保存 / 继续编辑；发布后出现在主页和对应板块。
 - **圈子**：顶部搜索圈子，切走标签时自动关闭并清空；默认 / 最新排序；整张卡牌可点击进入；板块顶部显示信息和关注按钮。
 - **消息**：顶部「动态 / 消息」分段；动态只放用户追更，官方公告走主页右上角按钮的独立页面；消息页用联系人入口展示 @我的 / 评论 / 赞，点击进入独立互动页；常驻搜索和聊天列表。
@@ -54,6 +55,10 @@ Release 正文会自动从 `CHANGELOG.md` 提取当前版本小节，生成中�
 补丁号不为 0 的版本会自动标记为预发布，GitHub Latest 保持最近一次补丁号为 0 的正式版。
 当前接入的是 Maven Central 已发布的 Mochi `0.7.0` Android / desktop 变体；
 iOS 与 Web 需要 Mochi 的源码包装模块，尚未纳入这个发布矩阵。
+
+媒体查看器当前在 Android 使用 `VideoView` 播放本地 MP4；桌面端只显示视频封面占位。GIF 使用静态封面，HDR 目前是标签展示。`MediaItem` 已保留 `videoUrl`、`durationMs`、`hdr` 等字段，供后续接入 Media3、AVPlayer、libVLC/libmpv 和 HTML5 Video。
+
+示例短视频来自 Blender Foundation 的 Big Buck Bunny（CC BY 3.0），通过 test-videos.co.uk 的 10 秒测试片段打包为本地 `post_video.mp4`。
 
 ## 自动版本号
 
@@ -107,6 +112,9 @@ JAVA_HOME=/path/to/jdk-21 ./gradlew -PdesktopOnly=true :desktopApp:run
 - `shared/src/commonMain/kotlin/com/mofukey/MofukeyComposerScreen.kt`：发布动态
 - `shared/src/commonMain/kotlin/com/mofukey/MofukeyChatScreen.kt`：聊天详情
 - `shared/src/commonMain/kotlin/com/mofukey/MofukeyUpdate.kt`：版本解析、更新通道选择和 GitHub Release 检查
+- `shared/src/commonMain/kotlin/com/mofukey/MofukeyMedia.kt`：媒体模型、单图比例、九宫格和 +N 布局引擎
+- `shared/src/commonMain/kotlin/com/mofukey/MofukeyMediaUi.kt`：帖子媒体网格、视频封面、GIF/HDR 标记和 +N 遮罩
+- `shared/src/commonMain/kotlin/com/mofukey/MofukeyMediaViewer.kt`：统一全屏媒体查看器
 - `shared/src/commonMain/kotlin/com/mofukey/MofukeyMarkdown.kt`：共享 Markdown 渲染
 - `shared/src/commonMain/kotlin/com/mofukey/MofukeySocialModels.kt`：用户、动态、板块与示例数据
 - `shared/src/commonMain/kotlin/com/mofukey/MofukeyProfileModels.kt`：资料、认证与社交持久化模型

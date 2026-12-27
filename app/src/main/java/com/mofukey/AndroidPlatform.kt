@@ -10,11 +10,14 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
+import android.net.Uri
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Build
+import android.widget.MediaController
+import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,7 +30,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.exifinterface.media.ExifInterface
 import java.io.File
 import java.net.HttpURLConnection
@@ -144,6 +149,36 @@ class AndroidUpdateClient : PlatformUpdateClient {
                 connection.disconnect()
             }
         }.getOrNull()
+    }
+}
+
+class AndroidVideoPlayer : PlatformVideoPlayer {
+    @Composable
+    override fun VideoPlayer(sourceKey: String, modifier: Modifier) {
+        val context = LocalContext.current
+        val videoView = remember(sourceKey) {
+            VideoView(context).apply {
+                setBackgroundColor(android.graphics.Color.BLACK)
+                val controller = MediaController(context)
+                controller.setAnchorView(this)
+                setMediaController(controller)
+                val resourceId = context.resources.getIdentifier(sourceKey, "raw", context.packageName)
+                if (resourceId != 0) {
+                    setVideoURI(Uri.parse("android.resource://${context.packageName}/$resourceId"))
+                    setOnPreparedListener { player ->
+                        player.isLooping = true
+                        start()
+                    }
+                }
+            }
+        }
+        DisposableEffect(videoView) {
+            onDispose { videoView.stopPlayback() }
+        }
+        AndroidView(
+            factory = { videoView },
+            modifier = modifier,
+        )
     }
 }
 

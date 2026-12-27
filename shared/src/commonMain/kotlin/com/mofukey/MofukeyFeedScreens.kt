@@ -115,6 +115,7 @@ internal fun HomeScreen(
     onOpenOfficialMessages: () -> Unit,
     onOpenProfile: (String) -> Unit,
     onOpenPost: (String) -> Unit,
+    onOpenMedia: (String, Int) -> Unit,
     onMessage: (String) -> Unit,
 ) {
     var searchOpen by rememberSaveable { mutableStateOf(false) }
@@ -223,6 +224,7 @@ internal fun HomeScreen(
                         profileState = state.profile,
                         onOpenProfile = onOpenProfile,
                         onOpenPost = { onOpenPost(visiblePosts[index].id) },
+                        onOpenMedia = onOpenMedia,
                         onMessage = onMessage,
                     )
                 }
@@ -517,6 +519,7 @@ internal fun PostCard(
     profileState: MofukeyProfileState,
     onOpenProfile: (String) -> Unit,
     onOpenPost: (() -> Unit)? = null,
+    onOpenMedia: ((String, Int) -> Unit)? = null,
     showActions: Boolean = true,
     onMessage: (String) -> Unit,
 ) {
@@ -538,6 +541,9 @@ internal fun PostCard(
     val repostComment = socialState.repostComment(post.id)
     val localComments = socialState.commentsFor(post.id)
     val totalComments = post.comments + localComments.size
+    val media = remember(post.id, post.media, post.imageKey, post.videoKey) {
+        post.resolvedMedia()
+    }
     val clipboard = LocalClipboardManager.current
     val menuItems = remember(post.id, followed) {
         persistentListOf(
@@ -737,68 +743,18 @@ internal fun PostCard(
                     .then(openPostModifier),
             )
 
-            when {
-                post.videoKey != null -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(16f / 9f)
-                            .clip(MochiRoundedRectangle(20.dp))
-                            .then(openPostModifier),
-                    ) {
-                        MofukeyImage(
-                            key = post.videoKey,
-                            contentDescription = "视频封面",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .size(52.dp)
-                                .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.48f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            MochiLucideIcon(
-                                "play",
-                                size = 24.dp,
-                                style = MochiIconStyle.Filled,
-                                tint = Color.White,
-                                contentDescription = "播放",
-                            )
+            if (media.isNotEmpty()) {
+                PostMediaSection(
+                    media = media,
+                    onOpenMedia = { index ->
+                        if (onOpenMedia != null) {
+                            onOpenMedia(post.id, index)
+                        } else {
+                            onOpenPost?.invoke()
                         }
-                        post.videoDuration?.let { duration ->
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(10.dp)
-                                    .clip(MochiRoundedRectangle(8.dp))
-                                    .background(Color.Black.copy(alpha = 0.62f))
-                                    .padding(horizontal = 8.dp, vertical = 3.dp),
-                            ) {
-                                Text(
-                                    text = duration,
-                                    style = MochiTheme.textStyles.labelSmall,
-                                    color = Color.White,
-                                )
-                            }
-                        }
-                    }
-                }
-
-                post.imageKey != null -> {
-                    MofukeyImage(
-                        key = post.imageKey,
-                        contentDescription = "动态图片",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(16f / 10f)
-                            .clip(MochiRoundedRectangle(20.dp))
-                            .then(openPostModifier),
-                    )
-                }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
 
             if (showActions) {
@@ -1206,6 +1162,7 @@ internal fun BoardDetailScreen(
     onOpenComposer: () -> Unit,
     onOpenProfile: (String) -> Unit,
     onOpenPost: (String) -> Unit,
+    onOpenMedia: (String, Int) -> Unit,
     onMessage: (String) -> Unit,
 ) {
     val board = Boards.firstOrNull { it.id == boardId }
@@ -1326,6 +1283,7 @@ internal fun BoardDetailScreen(
                     profileState = state.profile,
                     onOpenProfile = onOpenProfile,
                     onOpenPost = { onOpenPost(posts[index].id) },
+                    onOpenMedia = onOpenMedia,
                     onMessage = onMessage,
                 )
             }

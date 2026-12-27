@@ -52,6 +52,7 @@ private const val MembershipRoute = "me/membership"
 private const val OfficialMessagesRoute = "messages/official"
 private const val InteractionPrefix = "interactions/"
 private const val PostPrefix = "post/"
+private const val MediaPrefix = "media/"
 private const val ComposeRoute = "compose"
 private const val BoardPrefix = "board/"
 private const val BoardComposePrefix = "compose/"
@@ -215,6 +216,7 @@ private fun MofukeyMain(
                     onOpenComposer = { nav.push("$BoardComposePrefix$boardId") },
                     onOpenProfile = { nav.push("$UserPrefix$it") },
                     onOpenPost = { nav.push("$PostPrefix$it") },
+                    onOpenMedia = { id, index -> nav.push("$MediaPrefix$id/$index") },
                     onMessage = { toast.show(it) },
                 )
             }
@@ -236,6 +238,7 @@ private fun MofukeyMain(
                     onOpenChat = { nav.push("$ChatPrefix$it") },
                     onOpenPost = { nav.push("$PostPrefix$it") },
                     onOpenUserInfo = { nav.push("userinfo/$it") },
+                    onOpenMedia = { id, index -> nav.push("$MediaPrefix$id/$index") },
                     onMessage = { toast.show(it) },
                 )
             }
@@ -252,7 +255,19 @@ private fun MofukeyMain(
                     state = state,
                     onOpenProfile = { nav.push("$UserPrefix$it") },
                     onOpenComposer = { nav.push("$BoardComposePrefix$it") },
+                    onOpenMedia = { id, index -> nav.push("$MediaPrefix$id/$index") },
                     onMessage = { toast.show(it) },
+                )
+            }
+
+            route.startsWith(MediaPrefix) -> {
+                val rest = route.removePrefix(MediaPrefix)
+                val postId = rest.substringBeforeLast('/')
+                val startIndex = rest.substringAfterLast('/').toIntOrNull() ?: 0
+                MediaViewerScreen(
+                    postId = postId,
+                    initialIndex = startIndex,
+                    state = state,
                 )
             }
 
@@ -335,6 +350,7 @@ private fun MofukeyTabs(
                 onOpenOfficialMessages = { onOpen(OfficialMessagesRoute) },
                 onOpenProfile = { onOpen("$UserPrefix$it") },
                 onOpenPost = { onOpen("$PostPrefix$it") },
+                onOpenMedia = { id, index -> onOpen("$MediaPrefix$id/$index") },
                 onMessage = onMessage,
             )
 

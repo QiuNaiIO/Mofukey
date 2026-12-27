@@ -76,6 +76,11 @@ interface PlatformUpdateClient {
     suspend fun fetchReleaseJson(): String?
 }
 
+interface PlatformVideoPlayer {
+    @Composable
+    fun VideoPlayer(sourceKey: String, modifier: Modifier = Modifier)
+}
+
 interface KeyValueStore {
     fun getString(key: String, default: String? = null): String?
     fun getInt(key: String, default: Int): Int
@@ -126,6 +131,8 @@ val LocalPlatformAppInfo = staticCompositionLocalOf<PlatformAppInfo> {
 val LocalPlatformUpdateClient = staticCompositionLocalOf<PlatformUpdateClient> {
     error("LocalPlatformUpdateClient 尚未提供")
 }
+
+val LocalPlatformVideoPlayer = compositionLocalOf<PlatformVideoPlayer?> { null }
 
 /** 每次应用从后台回到前台或系统恢复页面时递增；0 表示首次启动。 */
 val LocalAppReopenCounter = compositionLocalOf { 0 }

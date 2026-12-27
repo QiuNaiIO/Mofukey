@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
             val tilt = remember { AndroidTilt(context) }
             val appInfo = remember { AndroidAppInfo(context) }
             val updateClient = remember { AndroidUpdateClient() }
+            val videoPlayer = remember { AndroidVideoPlayer() }
             CompositionLocalProvider(
                 LocalKeyValueStore provides store,
                 LocalPlatformImages provides images,
@@ -44,6 +45,7 @@ class MainActivity : ComponentActivity() {
                 LocalPlatformTilt provides tilt,
                 LocalPlatformAppInfo provides appInfo,
                 LocalPlatformUpdateClient provides updateClient,
+                LocalPlatformVideoPlayer provides videoPlayer,
                 LocalAppReopenCounter provides reopenCounter.intValue,
             ) {
                 MofukeyApp()
