@@ -233,10 +233,9 @@ class MofukeyProfileState(private val store: KeyValueStore) {
         coverPath = draft.coverPath
         storePath(KEY_AVATAR, draft.avatarPath)
         storePath(KEY_COVER, draft.coverPath)
-        val canUseBadge = profile.hasMemberBadgeSlot
         val nextProfile = profile.copy(
-            nameBadgeText = if (canUseBadge) draft.badgeText.orEmpty() else "",
-            nameBadgeImagePath = if (canUseBadge) draft.badgeImagePath else null,
+            nameBadgeText = "",
+            nameBadgeImagePath = null,
         )
         profile = nextProfile
         store.writeProfile(nextProfile)

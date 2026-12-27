@@ -128,11 +128,12 @@ internal fun MofukeySplashScreen(onFinished: () -> Unit) {
 @Composable
 internal fun MofukeyAuthScreen(
     auth: MofukeyAuthState,
+    profileState: MofukeyProfileState,
     onAuthenticated: () -> Unit,
 ) {
     var mode by rememberSaveable { mutableStateOf(0) }
+    var displayName by rememberSaveable { mutableStateOf("") }
     var username by rememberSaveable { mutableStateOf("") }
-    var accountId by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var confirmPassword by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
@@ -198,20 +199,20 @@ internal fun MofukeyAuthScreen(
                         if (it.length <= 20) username = it
                         error = null
                     },
-                    placeholder = "账号（3–20 个字符）",
+                    placeholder = "用户名（5–15 位字母、数字、下划线）",
                     maxLength = 20,
-                    leading = { MochiLucideIcon("user-round", size = 20.dp) },
+                    leading = { MochiLucideIcon("at-sign", size = 20.dp) },
                 )
                 if (registering) {
                     MochiTextField(
-                        value = accountId,
+                        value = displayName,
                         onValueChange = {
-                            if (it.length <= 20) accountId = it
+                            if (it.length <= 50) displayName = it
                             error = null
                         },
-                        placeholder = "Mofukey ID（3–20 位，注册后可改）",
-                        maxLength = 20,
-                        leading = { MochiLucideIcon("at-sign", size = 20.dp) },
+                        placeholder = "显示名称（昵称，最多 50 个字符）",
+                        maxLength = 50,
+                        leading = { MochiLucideIcon("user-round", size = 20.dp) },
                     )
                 }
                 MochiTextField(
@@ -248,11 +249,16 @@ internal fun MofukeyAuthScreen(
                 MochiButton(
                     onClick = {
                         val result = if (registering) {
-                            auth.register(username, accountId, password, confirmPassword)
+                            auth.register(displayName, username, password, confirmPassword)
                         } else {
                             auth.login(username, password)
                         }
                         if (result.success) {
+                            auth.currentDisplayName?.let { name ->
+                                if (name.isNotBlank()) {
+                                    profileState.updateProfile { it.copy(displayName = name) }
+                                }
+                            }
                             onAuthenticated()
                         } else {
                             error = result.message

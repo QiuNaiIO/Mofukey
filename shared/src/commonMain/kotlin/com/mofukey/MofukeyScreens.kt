@@ -104,7 +104,7 @@ internal fun MeScreen(
         item {
             ProfileSummary(
                 profile = profile,
-                accountId = authState.currentAccountId,
+                accountId = authState.currentUsername,
                 experience = socialState.memory.experience,
             )
         }
@@ -266,10 +266,7 @@ private fun ProfileSummary(
             )
             Spacer(Modifier.width(4.dp))
             TitleBadge(profile.title)
-            if (
-                profile.hasMemberBadgeSlot &&
-                (profile.nameBadgeText.isNotBlank() || profile.nameBadgeImagePath != null)
-            ) {
+            if (profile.hasMemberBadgeSlot) {
                 Spacer(Modifier.width(4.dp))
                 ProfileNameBadge(profile)
             }
@@ -394,10 +391,11 @@ internal fun SettingsScreen(
             ) {
                 MochiListRow(
                     title = "当前账号",
-                    value = listOfNotNull(
-                        auth.currentUsername ?: "未登录",
-                        auth.currentAccountId?.let { "@$it" },
-                    ).joinToString(" · "),
+                    value = auth.currentUsername?.let { "@$it" } ?: "未登录",
+                )
+                MochiListRow(
+                    title = "用户 UID",
+                    value = auth.currentNumericId?.toString() ?: "-",
                 )
                 MochiListRow(
                     title = "退出登录",

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -40,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,9 +57,11 @@ import androidx.compose.ui.zIndex
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import ui.feice.mochi.basic.MochiBadge
 import ui.feice.mochi.basic.MochiBarGroup
 import ui.feice.mochi.basic.MochiBarGroupItem
+import ui.feice.mochi.basic.MochiBarButton
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.basic.MochiButtonStyle
@@ -72,6 +76,10 @@ import ui.feice.mochi.basic.MochiItem
 import ui.feice.mochi.basic.MochiSearchBar
 import ui.feice.mochi.basic.MochiSegmentedControl
 import ui.feice.mochi.basic.MochiSegmentedDefaults
+import ui.feice.mochi.basic.MochiSheet
+import ui.feice.mochi.basic.MochiSheetContent
+import ui.feice.mochi.basic.MochiSheetDetent
+import ui.feice.mochi.basic.MochiSheetHeader
 import ui.feice.mochi.basic.MochiShareContact
 import ui.feice.mochi.basic.MochiSharePreview
 import ui.feice.mochi.basic.MochiShareSheet
@@ -111,10 +119,36 @@ internal fun HomeScreen(
 ) {
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    val listState = rememberLazyListState()
+    var scrollDirection by remember { mutableIntStateOf(0) }
+    var fabVisible by remember { mutableStateOf(true) }
     LaunchedEffect(isActive) {
         if (!isActive) {
             searchOpen = false
             query = ""
+        }
+    }
+    LaunchedEffect(listState) {
+        var previousIndex = listState.firstVisibleItemIndex
+        var previousOffset = listState.firstVisibleItemScrollOffset
+        snapshotFlow {
+            listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        }.collect { (index, offset) ->
+            val movedDown = index > previousIndex || (index == previousIndex && offset > previousOffset)
+            val movedUp = index < previousIndex || (index == previousIndex && offset < previousOffset)
+            if (movedDown) scrollDirection = 1 else if (movedUp) scrollDirection = -1
+            previousIndex = index
+            previousOffset = offset
+        }
+    }
+    LaunchedEffect(scrollDirection, state.settings.settings.tabCollapseOnScroll) {
+        when {
+            !state.settings.settings.tabCollapseOnScroll -> fabVisible = true
+            scrollDirection > 0 -> fabVisible = false
+            scrollDirection < 0 -> {
+                delay(460)
+                fabVisible = true
+            }
         }
     }
     val profile = state.profile.profile
@@ -131,6 +165,7 @@ internal fun HomeScreen(
     Box(Modifier.fillMaxSize()) {
         RootPage(
             title = "主页",
+            listState = listState,
             contentSpacing = 14.dp,
             actions = {
                 MochiRoomVisibility(
@@ -195,20 +230,26 @@ internal fun HomeScreen(
         }
 
         val tabInset = TabBarInset.current
-        MochiFloatingActionButton(
-            onClick = onCreatePost,
+        AnimatedVisibility(
+            visible = fabVisible,
+            enter = fadeIn() + scaleIn(initialScale = 0.82f),
+            exit = fadeOut() + scaleOut(targetScale = 0.82f),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 20.dp, bottom = tabInset + 32.dp)
                 .zIndex(2f),
-            size = 60.dp,
-            colors = MochiButtonDefaults.colors(MochiButtonStyle.Tonal),
         ) {
-            MochiLucideIcon(
-                "plus",
-                size = 28.dp,
-                contentDescription = "发布动态",
-            )
+            MochiFloatingActionButton(
+                onClick = onCreatePost,
+                size = 60.dp,
+                colors = MochiButtonDefaults.colors(MochiButtonStyle.Tonal),
+            ) {
+                MochiLucideIcon(
+                    "plus",
+                    size = 28.dp,
+                    contentDescription = "发布动态",
+                )
+            }
         }
 
     }
@@ -476,14 +517,21 @@ internal fun PostCard(
     profileState: MofukeyProfileState,
     onOpenProfile: (String) -> Unit,
     onOpenPost: (() -> Unit)? = null,
+    showActions: Boolean = true,
     onMessage: (String) -> Unit,
 ) {
-    var commentsOpen by rememberSaveable(post.id) { mutableStateOf(false) }
     var commentDraft by rememberSaveable(post.id) { mutableStateOf("") }
     var menuOpen by remember { mutableStateOf(false) }
-    var repostOpen by remember { mutableStateOf(false) }
     var repostText by remember { mutableStateOf("") }
     val shareSheet = rememberMochiSheetState()
+    val commentSheet = rememberMochiSheetState(
+        detents = listOf(MochiSheetDetent.Medium),
+        initial = MochiSheetDetent.Medium,
+    )
+    val repostSheet = rememberMochiSheetState(
+        detents = listOf(MochiSheetDetent.Medium),
+        initial = MochiSheetDetent.Medium,
+    )
     val followed = post.user.id in socialState.followedUsers
     val liked = post.id in socialState.memory.likedPosts
     val reposted = post.id in socialState.memory.repostedPosts
@@ -515,6 +563,16 @@ internal fun PostCard(
                 onClick = {
                     socialState.toggleHidden(post.user.id)
                     onMessage("已隐藏 ${post.user.name} 的动态")
+                },
+            ),
+            MochiItem(
+                label = "举报帖子",
+                destructive = true,
+                divider = true,
+                icon = { tint -> MochiLucideIcon("flag", tint = tint, size = 20.dp) },
+                onClick = {
+                    socialState.reportPost(post.id)
+                    onMessage("已提交对这条动态的举报")
                 },
             ),
             MochiItem(
@@ -572,7 +630,7 @@ internal fun PostCard(
             onClick = {
                 shareSheet.hide()
                 repostText = repostComment
-                repostOpen = true
+                repostSheet.show()
             },
         ),
     )
@@ -591,7 +649,9 @@ internal fun PostCard(
         showDividers = false,
         modifier = Modifier
             .fillMaxWidth()
-            .mochiSheetBackdrop(shareSheet),
+            .mochiSheetBackdrop(shareSheet)
+            .mochiSheetBackdrop(commentSheet)
+            .mochiSheetBackdrop(repostSheet),
     ) {
         Column(
             modifier = Modifier
@@ -741,161 +801,184 @@ internal fun PostCard(
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                PostAction(
-                    icon = "message-circle",
-                    label = "回复",
-                    count = totalComments,
-                    onClick = { commentsOpen = true },
-                )
-                PostAction(
-                    icon = "repeat-2",
-                    label = "转帖",
-                    count = post.shares + if (reposted) 1 else 0,
-                    active = reposted,
-                    onClick = {
-                        repostText = repostComment
-                        repostOpen = true
-                    },
-                )
-                PostAction(
-                    icon = "heart",
-                    label = "点赞",
-                    count = post.likes + if (liked) 1 else 0,
-                    active = liked,
-                    activeColor = MochiTheme.colorScheme.error,
-                    onClick = {
-                        val now = socialState.toggleLike(post.id)
-                        onMessage(if (now) "已点赞" else "已取消点赞")
-                    },
-                )
-                PostAction(
-                    icon = "share-2",
-                    label = "分享",
-                    onClick = { shareSheet.show() },
-                )
+            if (showActions) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PostAction(
+                        icon = "message-circle",
+                        label = "回复",
+                        count = totalComments,
+                        onClick = { commentSheet.show() },
+                    )
+                    PostAction(
+                        icon = "repeat-2",
+                        label = "转帖",
+                        count = post.shares + if (reposted) 1 else 0,
+                        active = reposted,
+                        onClick = {
+                            repostText = repostComment
+                            repostSheet.show()
+                        },
+                    )
+                    PostAction(
+                        icon = "heart",
+                        label = "点赞",
+                        count = post.likes + if (liked) 1 else 0,
+                        active = liked,
+                        activeColor = MochiTheme.colorScheme.error,
+                        onClick = {
+                            val now = socialState.toggleLike(post.id)
+                            onMessage(if (now) "已点赞" else "已取消点赞")
+                        },
+                    )
+                    PostAction(
+                        icon = "share-2",
+                        label = "分享",
+                        onClick = { shareSheet.show() },
+                    )
+                }
             }
         }
     }
 
-    MochiDialog(
-        visible = commentsOpen,
-        onDismissRequest = { commentsOpen = false },
-        title = "回复",
-        actions = persistentListOf(
-            MochiDialogAction("关闭", MochiDialogActionRole.Cancel),
-            MochiDialogAction(
-                "发表回复",
-                MochiDialogActionRole.Primary,
-                enabled = commentDraft.isNotBlank(),
-            ) {
-                socialState.addComment(
-                    postId = post.id,
-                    authorName = profileState.profile.displayName,
-                    text = commentDraft,
-                )
-                commentDraft = ""
-                onMessage("回复已发布")
-            },
-        ),
+    MochiSheet(
+        state = commentSheet,
+        onDismiss = { commentDraft = "" },
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (localComments.isEmpty()) {
-                Text(
-                    text = "还没有本地回复。",
-                    style = MochiTheme.textStyles.body,
-                    color = MochiTheme.colorScheme.onSurfaceVariant,
+        MochiSheetHeader(
+            title = "回复",
+            actions = {
+                MochiBarButton(text = "关闭", onClick = { commentSheet.hide() })
+            },
+        )
+        MochiSheetContent {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (localComments.isEmpty()) {
+                    Text(
+                        text = "还没有本地回复。",
+                        style = MochiTheme.textStyles.body,
+                        color = MochiTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    localComments.forEach { comment ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = comment.authorName,
+                                style = MochiTheme.textStyles.navTitle.prominent(),
+                                color = MochiTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = comment.text,
+                                style = MochiTheme.textStyles.body,
+                                color = MochiTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+                MochiTextField(
+                    value = commentDraft,
+                    onValueChange = { if (it.length <= 200) commentDraft = it },
+                    placeholder = "写下你的回复…",
+                    maxLength = 200,
+                    singleLine = false,
+                    maxLines = 3,
                 )
-            } else {
-                localComments.forEach { comment ->
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                MochiButton(
+                    onClick = {
+                        socialState.addComment(
+                            postId = post.id,
+                            authorName = profileState.profile.displayName,
+                            text = commentDraft,
+                        )
+                        commentDraft = ""
+                        commentSheet.hide()
+                        onMessage("回复已发布")
+                    },
+                    enabled = commentDraft.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MochiButtonStyle.Filled,
+                ) {
+                    Text("发表回复")
+                }
+            }
+        }
+    }
+
+    MochiSheet(
+        state = repostSheet,
+        onDismiss = {},
+    ) {
+        MochiSheetHeader(
+            title = "转帖",
+            actions = {
+                MochiBarButton(text = "关闭", onClick = { repostSheet.hide() })
+            },
+        )
+        MochiSheetContent {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SocialAvatar(user = post.user, size = 38.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = comment.authorName,
+                            text = post.user.name,
                             style = MochiTheme.textStyles.navTitle.prominent(),
                             color = MochiTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = comment.text,
-                            style = MochiTheme.textStyles.body,
-                            color = MochiTheme.colorScheme.onSurface,
+                            text = post.text.replace("\n", " ").take(72),
+                            style = MochiTheme.textStyles.footnote,
+                            color = MochiTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
-            }
-            MochiTextField(
-                value = commentDraft,
-                onValueChange = { if (it.length <= 200) commentDraft = it },
-                placeholder = "写下你的回复…",
-                maxLength = 200,
-                singleLine = false,
-                maxLines = 3,
-            )
-        }
-    }
-
-    val repostActions = buildList {
-        add(MochiDialogAction("取消", MochiDialogActionRole.Cancel))
-        if (reposted) {
-            add(
-                MochiDialogAction("取消转帖", MochiDialogActionRole.Destructive) {
-                    socialState.cancelRepost(post.id)
-                    repostOpen = false
-                    onMessage("已取消转帖")
-                },
-            )
-        }
-        add(
-            MochiDialogAction(
-                if (reposted) "更新转帖" else "转帖",
-                MochiDialogActionRole.Primary,
-            ) {
-                socialState.repost(post.id, repostText)
-                repostOpen = false
-                onMessage(if (repostText.isBlank()) "已转帖" else "已转帖并写下想说的话")
-            },
-        )
-    }.toImmutableList()
-
-    MochiDialog(
-        visible = repostOpen,
-        onDismissRequest = { repostOpen = false },
-        title = "转帖",
-        actions = repostActions,
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SocialAvatar(user = post.user, size = 38.dp)
-                Spacer(Modifier.width(8.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = post.user.name,
-                        style = MochiTheme.textStyles.navTitle.prominent(),
-                        color = MochiTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = post.text.replace("\n", " ").take(72),
-                        style = MochiTheme.textStyles.footnote,
-                        color = MochiTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                MochiTextField(
+                    value = repostText,
+                    onValueChange = { if (it.length <= 200) repostText = it },
+                    placeholder = "说点什么吧，也可以不写",
+                    maxLength = 200,
+                    singleLine = false,
+                    maxLines = 4,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (reposted) {
+                        MochiButton(
+                            onClick = {
+                                socialState.cancelRepost(post.id)
+                                repostText = ""
+                                repostSheet.hide()
+                                onMessage("已取消转帖")
+                            },
+                            modifier = Modifier.weight(1f),
+                            style = MochiButtonStyle.Tonal,
+                        ) {
+                            Text("取消转帖")
+                        }
+                    }
+                    MochiButton(
+                        onClick = {
+                            socialState.repost(post.id, repostText)
+                            repostSheet.hide()
+                            onMessage(if (repostText.isBlank()) "已转帖" else "已转帖并写下想说的话")
+                        },
+                        modifier = Modifier.weight(1f),
+                        style = MochiButtonStyle.Filled,
+                    ) {
+                        Text(if (reposted) "更新转帖" else "转帖")
+                    }
                 }
             }
-            MochiTextField(
-                value = repostText,
-                onValueChange = { if (it.length <= 200) repostText = it },
-                placeholder = "说点什么吧，也可以不写",
-                maxLength = 200,
-                singleLine = false,
-                maxLines = 4,
-            )
         }
     }
 

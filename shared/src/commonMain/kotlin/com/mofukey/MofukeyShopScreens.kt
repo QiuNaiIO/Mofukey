@@ -220,23 +220,14 @@ internal fun ProfileEditScreen(
 
     var nickname by rememberSaveable(profile.displayName) { mutableStateOf(profile.displayName) }
     var bio by rememberSaveable(profile.bio) { mutableStateOf(profile.bio) }
-    var accountId by rememberSaveable { mutableStateOf(authState.currentAccountId.orEmpty()) }
     var avatarPath by remember(pending, profileState.avatarPath) {
         mutableStateOf(if (pending != null) pending.avatarPath else profileState.avatarPath)
     }
     var coverPath by remember(pending, profileState.coverPath) {
         mutableStateOf(if (pending != null) pending.coverPath else profileState.coverPath)
     }
-    var badgeText by remember(pending, profile.nameBadgeText) {
-        mutableStateOf(if (pending != null) pending.badgeText.orEmpty() else profile.nameBadgeText)
-    }
-    var badgeImagePath by remember(pending, profile.nameBadgeImagePath) {
-        mutableStateOf(if (pending != null) pending.badgeImagePath else profile.nameBadgeImagePath)
-    }
-
     val avatarImage = rememberProfileImage(avatarPath)
     val coverImage = rememberProfileImage(coverPath)
-    val badgeImage = rememberProfileImage(badgeImagePath)
 
     MochiLazyCompactTitleScaffold(
         title = "编辑资料",
@@ -247,41 +238,33 @@ internal fun ProfileEditScreen(
                 onClick = {
                     val trimmedName = nickname.trim()
                     val trimmedBio = bio.trim()
-                    val nextBadgeText = if (member) badgeText.trim() else profile.nameBadgeText
-                    val nextBadgeImage = if (member) badgeImagePath else profile.nameBadgeImagePath
                     val visualChanged = avatarPath != profileState.avatarPath ||
-                        coverPath != profileState.coverPath ||
-                        (member && (
-                            nextBadgeText != profile.nameBadgeText ||
-                                nextBadgeImage != profile.nameBadgeImagePath
-                            ))
-
-                    val idResult = authState.changeAccountId(accountId)
-                    if (!idResult.success) {
-                        onMessage(idResult.message)
+                        coverPath != profileState.coverPath
+                    val nameResult = authState.updateDisplayName(trimmedName)
+                    if (!nameResult.success) {
+                        onMessage(nameResult.message)
                     } else {
                         profileState.updateProfile {
                             it.copy(
-                                displayName = trimmedName,
+                                displayName = trimmedName.ifBlank { authState.currentUsername.orEmpty() },
                                 bio = trimmedBio,
                             )
                         }
-                        if (visualChanged || pending != null) {
+                        if (visualChanged) {
                             profileState.submitReview(
                                 ProfileReviewDraft(
                                     avatarPath = avatarPath,
                                     coverPath = coverPath,
-                                    badgeText = nextBadgeText,
-                                    badgeImagePath = nextBadgeImage,
+                                    badgeText = "",
+                                    badgeImagePath = null,
                                 ),
                             )
-                            onMessage("资料已保存，头像 / 背景 / 名字标志已提交审核")
+                            onMessage("资料已保存，头像 / 背景已提交审核")
                         } else {
                             onMessage("个人资料已保存")
                         }
                     }
                 },
-                enabled = nickname.trim().isNotEmpty(),
                 navId = "profile.save",
             )
         },
@@ -292,7 +275,7 @@ internal fun ProfileEditScreen(
                 MochiListSection {
                     MochiListRow(
                         title = "资料审核中",
-                        subtitle = "头像、背景和名字标志会在审核通过后生效。",
+                        subtitle = "头像和背景会在审核通过后生效。",
                         leading = { MochiLucideIcon("shield") },
                     )
                 }
@@ -349,25 +332,11 @@ internal fun ProfileEditScreen(
                                 TitleBadge(profile.title)
                                 if (member) {
                                     Spacer(Modifier.width(4.dp))
-                                    when {
-                                        badgeImage != null -> Image(
-                                            bitmap = badgeImage,
-                                            contentDescription = "名字标志预览",
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier
-                                                .size(18.dp)
-                                                .clip(androidx.compose.foundation.shape.CircleShape),
-                                        )
-
-                                        badgeText.isNotBlank() -> Text(
-                                            text = badgeText,
-                                            style = MochiTheme.textStyles.footnote,
-                                        )
-                                    }
+                                    ProfileNameBadge(profile)
                                 }
                             }
                             Text(
-                                text = "@${accountId.ifBlank { "id" }}",
+                                text = "@${authState.currentUsername.orEmpty()}",
                                 style = MochiTheme.textStyles.footnote,
                                 color = MochiTheme.colorScheme.onSurfaceVariant,
                             )
@@ -378,23 +347,11 @@ internal fun ProfileEditScreen(
         }
 
         item {
-            MochiListSection(
-                header = "Mofukey ID",
-                footer = "注册后可修改，所有账号不能重复；ID 会显示在个人主页名字下方，不会出现在动态卡片上。",
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = MochiListDefaults.RowPadding, vertical = 14.dp),
-                ) {
-                    MochiTextField(
-                        value = accountId,
-                        onValueChange = { if (it.length <= 20) accountId = it },
-                        placeholder = "3–20 位文字、数字或下划线",
-                        maxLength = 20,
-                        singleLine = true,
-                    )
-                }
+            MochiListSection(header = "用户名", footer = "用户名以 @ 开头，5–15 位，只能使用字母、数字和下划线。") {
+                MochiListRow(
+                    title = "用户名",
+                    value = "@${authState.currentUsername.orEmpty()}",
+                )
             }
         }
 
@@ -444,64 +401,20 @@ internal fun ProfileEditScreen(
         }
 
         item {
-            if (member) {
-                MochiListSection(
-                    header = "名字标志",
-                    footer = "会员专属，显示在名字后面。可填写 emoji / 短文字，或上传一个小图像；提交后需要审核。",
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = MochiListDefaults.RowPadding, vertical = 14.dp),
-                    ) {
-                        MochiTextField(
-                            value = badgeText,
-                            onValueChange = {
-                                if (it.length <= 4) {
-                                    badgeText = it
-                                    if (it.isNotBlank()) badgeImagePath = null
-                                }
-                            },
-                            placeholder = "输入 emoji 或短文字（最多 4 个字符）",
-                            maxLength = 4,
-                            singleLine = true,
-                        )
-                    }
+            MochiListSection(
+                header = "会员标识",
+                footer = "获取会员后会自动显示官方标识，不再使用自定义文字或小图像。",
+            ) {
+                if (member) {
                     MochiListRow(
-                        title = "选择小图像",
-                        subtitle = if (badgeImagePath != null) "已选择小图像" else "从本机图片中选择",
-                        leading = { MochiLucideIcon("image") },
-                        chevron = true,
-                        onClick = {
-                            imagePicker.pick(ProfileImageKind.NameBadge) { result ->
-                                when (result) {
-                                    is ProfileImagePickResult.Picked -> {
-                                        badgeImagePath = result.path
-                                        badgeText = ""
-                                    }
-
-                                    ProfileImagePickResult.Cancelled -> Unit
-                                    ProfileImagePickResult.Failed -> onMessage("小图像读取失败，请换一张图片")
-                                }
-                            }
-                        },
+                        title = "官方会员标识",
+                        subtitle = "已自动显示在名字旁边",
+                        leading = { MochiLucideIcon("badge-check") },
                     )
-                    if (badgeText.isNotBlank() || badgeImagePath != null) {
-                        MochiListRow(
-                            title = "清除名字标志",
-                            destructive = true,
-                            onClick = {
-                                badgeText = ""
-                                badgeImagePath = null
-                            },
-                        )
-                    }
-                }
-            } else {
-                MochiListSection(header = "名字标志") {
+                } else {
                     MochiListRow(
-                        title = "会员专属",
-                        subtitle = "开通会员后，可设置 emoji、短文字或小图像名字标志",
+                        title = "官方会员标识",
+                        subtitle = "开通会员后自动显示",
                         leading = { MochiLucideIcon("crown") },
                         chevron = true,
                         onClick = onOpenShop,
@@ -511,7 +424,7 @@ internal fun ProfileEditScreen(
         }
 
         item {
-            MochiListSection(header = "昵称") {
+            MochiListSection(header = "显示名称（昵称）", footer = "最多 50 个字符，支持中文、英文、数字、空格、符号和 Emoji；昵称可以重复。") {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -519,9 +432,9 @@ internal fun ProfileEditScreen(
                 ) {
                     MochiTextField(
                         value = nickname,
-                        onValueChange = { if (it.length <= 16) nickname = it },
+                        onValueChange = { if (it.length <= 50) nickname = it },
                         placeholder = "输入昵称",
-                        maxLength = 16,
+                        maxLength = 50,
                         singleLine = true,
                     )
                 }

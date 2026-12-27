@@ -12,8 +12,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import ui.feice.mochi.basic.MochiBarButton
+import ui.feice.mochi.basic.MochiDialog
+import ui.feice.mochi.basic.MochiDialogAction
+import ui.feice.mochi.basic.MochiDialogActionRole
 import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.basic.MochiTextField
 import ui.feice.mochi.basic.Text
@@ -35,13 +39,23 @@ internal fun PostComposerScreen(
 ) {
     val boardOptions = remember { Boards.map { it.name }.toImmutableList() }
     val initialIndex = Boards.indexOfFirst { it.id == initialBoardId }.takeIf { it >= 0 } ?: 0
-    var boardIndex by rememberSaveable { mutableIntStateOf(initialIndex) }
-    var text by rememberSaveable { mutableStateOf("") }
+    val savedDraft = socialState.memory
+    val draftBoardIndex = Boards.indexOfFirst { it.id == savedDraft.draftBoardId }.takeIf { it >= 0 } ?: 0
+    val restoredBoardIndex = if (initialBoardId != null) initialIndex else draftBoardIndex
+    var boardIndex by rememberSaveable { mutableIntStateOf(restoredBoardIndex) }
+    var text by rememberSaveable { mutableStateOf(savedDraft.draftText) }
     var preview by rememberSaveable { mutableStateOf(false) }
-
+    var exitDialogOpen by remember { mutableStateOf(false) }
+    val requestExit = {
+        if (text.isNotBlank()) {
+            exitDialogOpen = true
+        } else {
+            onPublished()
+        }
+    }
     MochiLazyCompactTitleScaffold(
         title = "发布动态",
-        navigationIcon = { MochiBackButton() },
+        navigationIcon = { MochiBackButton(onClick = requestExit) },
         actions = {
             MochiBarButton(
                 text = "发布",
@@ -116,4 +130,24 @@ internal fun PostComposerScreen(
             }
         }
     }
+    MochiDialog(
+        visible = exitDialogOpen,
+        onDismissRequest = { exitDialogOpen = false },
+        title = "保存为草稿？",
+        message = "这篇动态还没有发布，可以先保存草稿，下次回到发布页继续写。",
+        actions = persistentListOf(
+            MochiDialogAction("继续编辑", MochiDialogActionRole.Cancel),
+            MochiDialogAction("不保存", MochiDialogActionRole.Destructive) {
+                socialState.clearDraft()
+                exitDialogOpen = false
+                onPublished()
+            },
+            MochiDialogAction("保存草稿", MochiDialogActionRole.Primary) {
+                socialState.saveDraft(Boards[boardIndex].id, text)
+                exitDialogOpen = false
+                onMessage("草稿已保存")
+                onPublished()
+            },
+        ),
+    )
 }

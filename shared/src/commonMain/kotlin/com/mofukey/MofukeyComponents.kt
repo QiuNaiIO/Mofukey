@@ -116,23 +116,7 @@ internal fun ProfileNameBadge(
     modifier: Modifier = Modifier,
 ) {
     if (!profile.hasMemberBadgeSlot) return
-    val image = rememberProfileImage(profile.nameBadgeImagePath)
-    when {
-        profile.nameBadgeImagePath != null && image != null -> Image(
-            bitmap = image,
-            contentDescription = "名字标志",
-            contentScale = ContentScale.Crop,
-            modifier = modifier
-                .size(17.dp)
-                .clip(CircleShape),
-        )
-
-        profile.nameBadgeText.isNotBlank() -> Text(
-            text = profile.nameBadgeText,
-            style = MochiTheme.textStyles.footnote,
-            modifier = modifier,
-        )
-    }
+    MemberOfficialBadge(modifier)
 }
 
 @Composable
@@ -141,25 +125,18 @@ internal fun UserNameBadge(
     modifier: Modifier = Modifier,
 ) {
     if (user.membership == MemberTier.Free) return
-    val image = rememberProfileImage(user.badgeImagePath)
-    when {
-        user.badgeImagePath != null && image != null -> Image(
-            bitmap = image,
-            contentDescription = "名字标志",
-            contentScale = ContentScale.Crop,
-            modifier = modifier
-                .size(17.dp)
-                .clip(CircleShape),
-        )
+    MemberOfficialBadge(modifier)
+}
 
-        !user.badgeText.isNullOrBlank() -> Text(
-            text = user.badgeText,
-            style = MochiTheme.textStyles.footnote,
-            modifier = modifier,
-        )
-
-        user.nameMark != NameMark.None -> NameMarkBadge(user.nameMark, modifier)
-    }
+@Composable
+internal fun MemberOfficialBadge(modifier: Modifier = Modifier) {
+    MochiLucideIcon(
+        name = "badge-check",
+        size = 16.dp,
+        tint = MochiTheme.colorScheme.primary,
+        contentDescription = "官方会员标识",
+        modifier = modifier,
+    )
 }
 
 @Composable

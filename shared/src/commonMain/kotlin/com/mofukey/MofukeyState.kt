@@ -26,31 +26,44 @@ class MofukeyAuthState(
 
     val currentUsername: String? get() = memory.session
 
-    val currentAccountId: String?
-        get() = memory.accounts.firstOrNull { it.username == memory.session }?.accountId
+    val currentDisplayName: String?
+        get() = currentAccount()?.displayName
+
+    val currentNumericId: Long?
+        get() = currentAccount()?.numericId
 
     init {
         if (memory.accounts.isEmpty()) {
-            val demo = AuthAccount(DemoUsername, hash(DemoUsername, DemoPassword), DemoUsername)
+            val demo = AuthAccount(
+                username = DemoUsername,
+                passwordHash = hash(DemoUsername, DemoPassword),
+                accountId = DemoUsername,
+                displayName = "秋奈",
+                numericId = 437334646L,
+            )
             memory = AuthMemory(accounts = listOf(demo))
             store.writeAuthMemory(memory)
         } else {
             var changed = false
-            val used = mutableSetOf<String>()
+            val usedNumbers = mutableSetOf<Long>()
             val migrated = memory.accounts.map { account ->
-                var id = normalize(account.accountId.ifBlank { account.username })
-                if (!isValidId(id) || id in used) {
-                    val base = normalize(account.username)
-                        .filter { it.isLetterOrDigit() || it == '_' }
-                        .take(16)
-                        .ifBlank { "mofukey" }
-                    id = uniqueId(base, used)
-                    changed = true
-                } else if (id != account.accountId) {
+                var updated = account.copy(username = normalize(account.username))
+                if (updated.username != account.username) changed = true
+                val displayName = updated.displayName.trim().ifBlank {
+                    if (updated.username == DemoUsername) "秋奈" else updated.username
+                }
+                if (displayName != updated.displayName) {
+                    updated = updated.copy(displayName = displayName)
                     changed = true
                 }
-                used += id
-                account.copy(accountId = id)
+                var numericId = updated.numericId
+                if (numericId <= 0L || numericId in usedNumbers) {
+                    numericId = generateNumericId(updated.username, usedNumbers)
+                    updated = updated.copy(numericId = numericId)
+                    changed = true
+                }
+                usedNumbers += numericId
+                updated
             }
             if (changed) {
                 memory = memory.copy(accounts = migrated)
@@ -61,33 +74,40 @@ class MofukeyAuthState(
 
     fun login(username: String, password: String): AuthResult {
         val key = normalize(username)
-        if (key.isEmpty() || password.isEmpty()) return AuthResult(false, "请输入账号和密码")
-        val account = memory.accounts.firstOrNull { it.username == key }
-            ?: return AuthResult(false, "账号不存在，请先注册")
-        if (account.passwordHash != hash(key, password)) return AuthResult(false, "账号或密码不正确")
-        memory = memory.copy(session = key)
+        if (key.isEmpty() || password.isEmpty()) return AuthResult(false, "请输入用户名和密码")
+        val account = memory.accounts.firstOrNull { normalize(it.username) == key }
+            ?: return AuthResult(false, "用户名不存在，请先注册")
+        if (account.passwordHash != hash(account.username, password)) {
+            return AuthResult(false, "用户名或密码不正确")
+        }
+        memory = memory.copy(session = account.username)
         store.writeAuthMemory(memory)
         return AuthResult(true)
     }
 
     fun register(
+        displayName: String,
         username: String,
-        accountId: String,
         password: String,
         confirmPassword: String,
     ): AuthResult {
-        val key = normalize(username)
-        if (key.length !in 3..20 || key.any { it.isWhitespace() }) {
-            return AuthResult(false, "账号需要 3–20 个字符且不能包含空格")
-        }
+        usernameError(username)?.let { return AuthResult(false, it) }
+        val key = username.lowercase()
         if (password.length < 6) return AuthResult(false, "密码至少需要 6 位")
         if (password != confirmPassword) return AuthResult(false, "两次输入的密码不一致")
-        if (memory.accounts.any { it.username == key }) return AuthResult(false, "这个账号已经被注册")
-        val id = normalize(accountId)
-        if (!isValidId(id)) return AuthResult(false, "Mofukey ID 需要 3–20 个字符，只能用文字、数字或下划线")
-        if (memory.accounts.any { it.accountId == id }) return AuthResult(false, "这个 Mofukey ID 已经被使用")
+        if (memory.accounts.any { normalize(it.username) == key }) {
+            return AuthResult(false, "这个用户名已经被注册")
+        }
+        val nickname = displayName.trim()
+        if (nickname.length > 50) return AuthResult(false, "显示名称最多 50 个字符")
 
-        val account = AuthAccount(key, hash(key, password), id)
+        val account = AuthAccount(
+            username = key,
+            passwordHash = hash(key, password),
+            accountId = key,
+            displayName = nickname.ifBlank { key },
+            numericId = generateNumericId(key, memory.accounts.mapTo(mutableSetOf()) { it.numericId }),
+        )
         memory = AuthMemory(accounts = memory.accounts + account, session = key)
         store.writeAuthMemory(memory)
         return AuthResult(true)
@@ -99,10 +119,26 @@ class MofukeyAuthState(
             ?: return AuthResult(false, "当前账号不存在")
         if (account.passwordHash != hash(key, currentPassword)) return AuthResult(false, "当前密码不正确")
         if (newPassword.length < 6) return AuthResult(false, "新密码至少需要 6 位")
-        val updated = AuthAccount(key, hash(key, newPassword), account.accountId)
-        memory = memory.copy(accounts = memory.accounts.map { if (it.username == key) updated else it })
+        memory = memory.copy(
+            accounts = memory.accounts.map {
+                if (it.username == key) it.copy(passwordHash = hash(key, newPassword)) else it
+            },
+        )
         store.writeAuthMemory(memory)
         return AuthResult(true, "密码已更新")
+    }
+
+    fun updateDisplayName(displayName: String): AuthResult {
+        val account = currentAccount() ?: return AuthResult(false, "请先登录")
+        val nickname = displayName.trim().ifBlank { account.username }
+        if (nickname.length > 50) return AuthResult(false, "显示名称最多 50 个字符")
+        memory = memory.copy(
+            accounts = memory.accounts.map {
+                if (it.username == account.username) it.copy(displayName = nickname) else it
+            },
+        )
+        store.writeAuthMemory(memory)
+        return AuthResult(true)
     }
 
     fun logout() {
@@ -110,41 +146,34 @@ class MofukeyAuthState(
         store.writeAuthMemory(memory)
     }
 
-    fun changeAccountId(newId: String): AuthResult {
-        val key = memory.session ?: return AuthResult(false, "请先登录")
-        val account = memory.accounts.firstOrNull { it.username == key }
-            ?: return AuthResult(false, "当前账号不存在")
-        val id = normalize(newId)
-        if (!isValidId(id)) return AuthResult(false, "Mofukey ID 需要 3–20 个字符，只能用文字、数字或下划线")
-        if (memory.accounts.any { it.username != key && it.accountId == id }) {
-            return AuthResult(false, "这个 Mofukey ID 已经被使用")
-        }
-        if (id == account.accountId) return AuthResult(true, "ID 没有变化")
-        memory = memory.copy(
-            accounts = memory.accounts.map {
-                if (it.username == key) it.copy(accountId = id) else it
-            },
-        )
-        store.writeAuthMemory(memory)
-        return AuthResult(true, "ID 已更新")
-    }
+    private fun currentAccount(): AuthAccount? =
+        memory.accounts.firstOrNull { normalize(it.username) == memory.session }
 
     private fun hash(username: String, password: String): String =
         crypto.sha256("$username:$password")
 
     private fun normalize(value: String): String = value.trim().lowercase()
 
-    private fun isValidId(value: String): Boolean =
-        value.length in 3..20 && value.all { it.isLetterOrDigit() || it == '_' }
+    private fun usernameError(value: String): String? {
+        if (value.any { it.isWhitespace() }) return "用户名不能包含空格"
+        if (value.length !in 5..15) return "用户名需要 5–15 个字符"
+        if (!value.all { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it == '_' }) {
+            return "用户名只能包含英文字母、数字和下划线"
+        }
+        val key = value.lowercase()
+        if (key.contains("admin") || key.contains("mofukey") || key == "x") {
+            return "该用户名属于平台保留名称"
+        }
+        return null
+    }
 
-    private fun uniqueId(base: String, used: Set<String>): String {
-        if (base !in used) return base
-        var index = 2
+    private fun generateNumericId(username: String, used: Set<Long>): Long {
+        var attempt = 0
         while (true) {
-            val suffix = index.toString()
-            val candidate = base.take((20 - suffix.length).coerceAtLeast(1)) + suffix
+            val hex = crypto.sha256("mofukey:numeric:$username:$attempt").take(12)
+            val candidate = (hex.toLong(16) % 900_000_000L) + 100_000_000L
             if (candidate !in used) return candidate
-            index++
+            attempt++
         }
     }
 
@@ -226,9 +255,25 @@ class MofukeySocialState(private val store: KeyValueStore) {
             postSequence = sequence,
             localPosts = listOf(post) + memory.localPosts,
             experience = memory.experience + 20,
+            draftText = "",
+            draftBoardId = null,
         )
         persist()
         return post
+    }
+
+    fun saveDraft(boardId: String, text: String) {
+        memory = memory.copy(
+            draftText = text,
+            draftBoardId = boardId,
+        )
+        persist()
+    }
+
+    fun clearDraft() {
+        if (memory.draftText.isEmpty() && memory.draftBoardId == null) return
+        memory = memory.copy(draftText = "", draftBoardId = null)
+        persist()
     }
 
     fun allPosts(
@@ -284,6 +329,15 @@ class MofukeySocialState(private val store: KeyValueStore) {
         )
         persist()
         return liked
+    }
+
+    fun toggleFavorite(postId: String): Boolean {
+        val favorited = postId !in memory.favoritedPosts
+        memory = memory.copy(
+            favoritedPosts = if (favorited) memory.favoritedPosts + postId else memory.favoritedPosts - postId,
+        )
+        persist()
+        return favorited
     }
 
     fun toggleRepost(postId: String): Boolean {
@@ -352,6 +406,30 @@ class MofukeySocialState(private val store: KeyValueStore) {
             blockedUsers = emptySet(),
             uninterestedPosts = emptySet(),
         )
+        persist()
+    }
+
+    fun remarkFor(userId: String): String = memory.userRemarks[userId].orEmpty()
+
+    fun setRemark(userId: String, remark: String) {
+        val text = remark.trim().take(30)
+        memory = memory.copy(
+            userRemarks = if (text.isBlank()) {
+                memory.userRemarks - userId
+            } else {
+                memory.userRemarks + (userId to text)
+            },
+        )
+        persist()
+    }
+
+    fun reportUser(userId: String) {
+        memory = memory.copy(reportedUsers = memory.reportedUsers + userId)
+        persist()
+    }
+
+    fun reportPost(postId: String) {
+        memory = memory.copy(reportedPosts = memory.reportedPosts + postId)
         persist()
     }
 

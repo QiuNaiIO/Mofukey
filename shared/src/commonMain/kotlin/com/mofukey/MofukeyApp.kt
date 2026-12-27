@@ -2,7 +2,9 @@ package com.mofukey
 
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,6 +56,7 @@ private const val BoardPrefix = "board/"
 private const val BoardComposePrefix = "compose/"
 private const val ChatPrefix = "chat/"
 private const val UserPrefix = "user/"
+private const val UserInfoPrefix = "userinfo/"
 
 @Composable
 fun MofukeyApp() {
@@ -76,6 +79,7 @@ fun MofukeyApp() {
                 AppStage.Splash -> MofukeySplashScreen(onFinished = state::finishSplash)
                 AppStage.Auth -> MofukeyAuthScreen(
                     auth = state.auth,
+                    profileState = state.profile,
                     onAuthenticated = state::onAuthenticated,
                 )
 
@@ -225,8 +229,14 @@ private fun MofukeyMain(
                     state = state,
                     onOpenChat = { nav.push("$ChatPrefix$it") },
                     onOpenPost = { nav.push("$PostPrefix$it") },
+                    onOpenUserInfo = { nav.push("userinfo/$it") },
                     onMessage = { toast.show(it) },
                 )
+            }
+
+            route.startsWith(UserInfoPrefix) -> {
+                val userId = route.removePrefix(UserInfoPrefix)
+                UserInfoScreen(userId = userId, state = state)
             }
 
             route.startsWith(PostPrefix) -> {
@@ -235,6 +245,7 @@ private fun MofukeyMain(
                     postId = postId,
                     state = state,
                     onOpenProfile = { nav.push("$UserPrefix$it") },
+                    onOpenComposer = { nav.push("$BoardComposePrefix$it") },
                     onMessage = { toast.show(it) },
                 )
             }
@@ -365,6 +376,7 @@ private fun tabItem(label: String, icon: String) = MochiTabItem(
 internal fun RootPage(
     title: String,
     actions: (@Composable RowScope.() -> Unit)? = null,
+    listState: LazyListState = rememberLazyListState(),
     contentSpacing: Dp = MochiListDefaults.SectionSpacing,
     content: LazyListScope.() -> Unit,
 ) {
@@ -372,6 +384,7 @@ internal fun RootPage(
         title = "",
         navigationIcon = { RootTitle(title) },
         actions = actions,
+        listState = listState,
         contentSpacing = contentSpacing,
         content = content,
     )

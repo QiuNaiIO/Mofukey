@@ -68,7 +68,10 @@ val MofukeyProfile.hasMemberBadgeSlot: Boolean
 data class AuthAccount(
     val username: String,
     val passwordHash: String,
+    /** 旧版本保留字段，仅为读取历史数据。 */
     val accountId: String = "",
+    val displayName: String = "",
+    val numericId: Long = 0L,
 )
 
 @Serializable
@@ -84,6 +87,7 @@ data class LocalPost(
     val text: String,
     val imageKey: String? = null,
     val timeLabel: String = "刚刚",
+    val ipLocation: String = "浙江",
     val likes: Int = 0,
     val comments: Int = 0,
     val shares: Int = 0,
@@ -105,6 +109,7 @@ data class LocalComment(
     val authorName: String,
     val text: String,
     val timeLabel: String = "刚刚",
+    val likes: Int = 0,
 )
 
 @Serializable
@@ -163,6 +168,12 @@ data class SocialMemory(
     val likedPosts: Set<String> = emptySet(),
     val repostedPosts: Set<String> = emptySet(),
     val repostComments: Map<String, String> = emptyMap(),
+    val favoritedPosts: Set<String> = emptySet(),
+    val userRemarks: Map<String, String> = emptyMap(),
+    val reportedUsers: Set<String> = emptySet(),
+    val reportedPosts: Set<String> = emptySet(),
+    val draftText: String = "",
+    val draftBoardId: String? = null,
     val chatMessages: Map<String, List<ChatMessage>> = emptyMap(),
     val chatSequence: Int = 0,
     val postSequence: Int = 0,
