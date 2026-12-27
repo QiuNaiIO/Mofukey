@@ -69,7 +69,7 @@ internal val LinZhixia = SocialUser(
     bio = "喜欢城市漫游、海边和把日常拍成故事。",
     experience = 1280,
     followers = 2380,
-    numericId = 437334646L,
+    numericId = 2L,
     registeredAt = "2019-03-18",
 )
 
@@ -85,7 +85,7 @@ internal val ZhouYuan = SocialUser(
     bio = "水边的木栈道、旧相机，还有慢慢发生的故事。",
     experience = 420,
     followers = 1360,
-    numericId = 251804193L,
+    numericId = 3L,
     registeredAt = "2021-07-02",
 )
 
@@ -101,7 +101,7 @@ internal val MochiOfficial = SocialUser(
     bio = "Mofukey 官方更新与社区公告。",
     experience = 2860,
     followers = 12600,
-    numericId = 100000001L,
+    numericId = 4L,
     registeredAt = "2026-01-01",
 )
 

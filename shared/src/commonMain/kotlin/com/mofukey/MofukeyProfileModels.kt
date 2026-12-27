@@ -72,12 +72,17 @@ data class AuthAccount(
     val accountId: String = "",
     val displayName: String = "",
     val numericId: Long = 0L,
+    /** 对外展示的 @用户名，和登录名分开以兼容历史账号。 */
+    val handle: String = "",
+    val isAdmin: Boolean = false,
+    val disabled: Boolean = false,
 )
 
 @Serializable
 data class AuthMemory(
     val accounts: List<AuthAccount> = emptyList(),
     val session: String? = null,
+    val uidSchema: Int = 0,
 )
 
 @Serializable

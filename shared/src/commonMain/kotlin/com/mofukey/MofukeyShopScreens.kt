@@ -246,7 +246,7 @@ internal fun ProfileEditScreen(
                     } else {
                         profileState.updateProfile {
                             it.copy(
-                                displayName = trimmedName.ifBlank { authState.currentUsername.orEmpty() },
+                                displayName = trimmedName.ifBlank { authState.currentHandle.orEmpty() },
                                 bio = trimmedBio,
                             )
                         }
@@ -336,7 +336,7 @@ internal fun ProfileEditScreen(
                                 }
                             }
                             Text(
-                                text = "@${authState.currentUsername.orEmpty()}",
+                                text = "@${authState.currentHandle.orEmpty()}",
                                 style = MochiTheme.textStyles.footnote,
                                 color = MochiTheme.colorScheme.onSurfaceVariant,
                             )
@@ -350,7 +350,7 @@ internal fun ProfileEditScreen(
             MochiListSection(header = "用户名", footer = "用户名以 @ 开头，5–15 位，只能使用字母、数字和下划线。") {
                 MochiListRow(
                     title = "用户名",
-                    value = "@${authState.currentUsername.orEmpty()}",
+                    value = "@${authState.currentHandle.orEmpty()}",
                 )
             }
         }

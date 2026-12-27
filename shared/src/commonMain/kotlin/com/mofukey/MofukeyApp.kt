@@ -47,6 +47,7 @@ private const val ShopRoute = "me/shop"
 private const val SettingsRoute = "me/settings"
 private const val ProfileEditRoute = "me/profile/edit"
 private const val AboutRoute = "me/about"
+private const val AdminRoute = "me/admin"
 private const val MembershipRoute = "me/membership"
 private const val OfficialMessagesRoute = "messages/official"
 private const val InteractionPrefix = "interactions/"
@@ -159,6 +160,7 @@ private fun MofukeyMain(
                 socialState = state.social,
                 onOpenProfileEdit = { nav.push(ProfileEditRoute) },
                 onOpenAbout = { nav.push(AboutRoute) },
+                onOpenAdmin = { nav.push(AdminRoute) },
                 onMessage = { toast.show(it) },
                 onLogout = state::logout,
             )
@@ -171,6 +173,10 @@ private fun MofukeyMain(
             )
 
             route == AboutRoute -> AboutScreen(updateState = state.update)
+            route == AdminRoute -> AdminAccountsScreen(
+                auth = state.auth,
+                onMessage = { toast.show(it) },
+            )
 
             route == MembershipRoute -> MembershipScreen(
                 profileState = state.profile,

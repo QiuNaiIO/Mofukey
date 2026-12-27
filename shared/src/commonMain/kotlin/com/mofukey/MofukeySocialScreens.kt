@@ -219,7 +219,7 @@ internal fun UserProfileScreen(
     val user = if (userId == "me") {
         profile.toSocialUser(
             avatarPath = state.profile.avatarPath,
-            handle = state.auth.currentUsername.orEmpty(),
+            handle = state.auth.currentHandle.orEmpty(),
             experience = social.memory.experience,
             numericId = state.auth.currentNumericId,
         )
@@ -423,6 +423,9 @@ internal fun UserProfileScreen(
                                 )
                                 user.title?.let { TitleBadge(it) }
                                 UserNameBadge(user)
+                                if (isMe && state.auth.isCurrentAdmin) {
+                                    AdminBadge()
+                                }
                             }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -639,7 +642,7 @@ internal fun UserInfoScreen(
     val user = if (userId == "me") {
         profile.toSocialUser(
             avatarPath = state.profile.avatarPath,
-            handle = state.auth.currentUsername.orEmpty(),
+            handle = state.auth.currentHandle.orEmpty(),
             experience = social.memory.experience,
             numericId = state.auth.currentNumericId,
         )
@@ -730,7 +733,7 @@ internal fun UserInfoScreen(
                 )
                 MochiListRow(
                     title = "用户 UID",
-                    value = user.numericId?.toString() ?: "未记录",
+                    value = user.numericId?.let(::formatNumericUid) ?: "未记录",
                 )
                 MochiListRow(
                     title = "用户名",

@@ -140,6 +140,29 @@ internal fun MemberOfficialBadge(modifier: Modifier = Modifier) {
 }
 
 @Composable
+internal fun AdminBadge(modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .clip(MochiCapsule)
+            .background(MochiTheme.colorScheme.primaryContainer)
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MochiLucideIcon(
+            name = "shield",
+            size = 12.dp,
+            tint = MochiTheme.colorScheme.onPrimaryContainer,
+        )
+        Spacer(Modifier.width(3.dp))
+        Text(
+            text = "管理员",
+            style = MochiTheme.textStyles.labelSmall,
+            color = MochiTheme.colorScheme.onPrimaryContainer,
+        )
+    }
+}
+
+@Composable
 internal fun SocialAvatar(
     user: SocialUser,
     size: Dp,

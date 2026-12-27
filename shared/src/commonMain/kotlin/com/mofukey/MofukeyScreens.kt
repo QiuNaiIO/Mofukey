@@ -41,11 +41,14 @@ import kotlinx.coroutines.launch
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
+import ui.feice.mochi.basic.MochiEmptyState
 import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiAvatarButton
 import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.MochiTextField
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.icons.MochiIconStyle
 import ui.feice.mochi.list.MochiListCard
@@ -104,8 +107,9 @@ internal fun MeScreen(
         item {
             ProfileSummary(
                 profile = profile,
-                accountId = authState.currentUsername,
+                accountId = authState.currentHandle,
                 experience = socialState.memory.experience,
+                isAdmin = authState.isCurrentAdmin,
             )
         }
         item {
@@ -251,6 +255,7 @@ private fun ProfileSummary(
     profile: MofukeyProfile,
     accountId: String?,
     experience: Int,
+    isAdmin: Boolean,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -272,6 +277,10 @@ private fun ProfileSummary(
             }
             Spacer(Modifier.width(4.dp))
             LevelBadge(MofukeyLevels.levelFor(experience))
+            if (isAdmin) {
+                Spacer(Modifier.width(4.dp))
+                AdminBadge()
+            }
             if (profile.membership != MemberTier.Free) {
                 Spacer(Modifier.width(4.dp))
                 MembershipBadge(profile.membership)
@@ -364,10 +373,14 @@ internal fun SettingsScreen(
     socialState: MofukeySocialState,
     onOpenProfileEdit: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenAdmin: () -> Unit,
     onMessage: (String) -> Unit,
     onLogout: () -> Unit,
 ) {
     var confirmLogout by remember { mutableStateOf(false) }
+    var handleDialogOpen by remember { mutableStateOf(false) }
+    var handleDraft by remember { mutableStateOf("") }
+    var handleError by remember { mutableStateOf<String?>(null) }
 
     MochiLazyCompactTitleScaffold(
         title = "设置",
@@ -377,7 +390,7 @@ internal fun SettingsScreen(
             MochiListSection(header = "个人资料") {
                 MochiListRow(
                     title = "编辑资料",
-                    subtitle = "${profileState.profile.displayName} · 头像、背景、昵称、简介与名字标志",
+                    subtitle = "${profileState.profile.displayName} · 头像、背景、显示名称与简介",
                     leading = { MochiLucideIcon("user-round") },
                     chevron = true,
                     onClick = onOpenProfileEdit,
@@ -391,12 +404,36 @@ internal fun SettingsScreen(
             ) {
                 MochiListRow(
                     title = "当前账号",
-                    value = auth.currentUsername?.let { "@$it" } ?: "未登录",
+                    value = auth.currentHandle?.let { "@$it" } ?: "未登录",
                 )
                 MochiListRow(
                     title = "用户 UID",
-                    value = auth.currentNumericId?.toString() ?: "-",
+                    value = auth.currentNumericId?.let(::formatNumericUid) ?: "-",
                 )
+                MochiListRow(
+                    title = "账号身份",
+                    value = if (auth.isCurrentAdmin) "管理员" else "普通用户",
+                )
+                MochiListRow(
+                    title = "修改用户名",
+                    subtitle = "5–15 位字母、数字和下划线",
+                    leading = { MochiLucideIcon("at-sign") },
+                    chevron = true,
+                    onClick = {
+                        handleDraft = auth.currentHandle.orEmpty()
+                        handleError = null
+                        handleDialogOpen = true
+                    },
+                )
+                if (auth.isCurrentAdmin) {
+                    MochiListRow(
+                        title = "账号管理",
+                        subtitle = "${auth.accounts.size} 个账号 · 管理员可停用或调整权限",
+                        leading = { MochiLucideIcon("shield") },
+                        chevron = true,
+                        onClick = onOpenAdmin,
+                    )
+                }
                 MochiListRow(
                     title = "退出登录",
                     destructive = true,
@@ -447,6 +484,160 @@ internal fun SettingsScreen(
             },
         ),
     )
+    MochiDialog(
+        visible = handleDialogOpen,
+        onDismissRequest = { handleDialogOpen = false },
+        title = "修改用户名",
+        actions = persistentListOf(
+            MochiDialogAction("关闭", MochiDialogActionRole.Cancel),
+        ),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            MochiTextField(
+                value = handleDraft,
+                onValueChange = {
+                    if (it.length <= 15) handleDraft = it
+                    handleError = null
+                },
+                placeholder = "5–15 位字母、数字或下划线",
+                maxLength = 15,
+                singleLine = true,
+                leading = { MochiLucideIcon("at-sign", size = 18.dp) },
+            )
+            handleError?.let {
+                Text(
+                    text = it,
+                    style = MochiTheme.textStyles.footnote,
+                    color = MochiTheme.colorScheme.error,
+                )
+            }
+            MochiButton(
+                onClick = {
+                    val result = auth.changeHandle(handleDraft)
+                    if (result.success) {
+                        handleDialogOpen = false
+                        handleError = null
+                        onMessage(result.message)
+                    } else {
+                        handleError = result.message
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                style = MochiButtonStyle.Filled,
+            ) {
+                Text("保存用户名")
+            }
+        }
+    }
+}
+
+@Composable
+internal fun AdminAccountsScreen(
+    auth: MofukeyAuthState,
+    onMessage: (String) -> Unit,
+) {
+    var selectedUsername by remember { mutableStateOf<String?>(null) }
+    val accounts = auth.accounts.sortedBy { it.numericId }
+    val selected = accounts.firstOrNull { it.username == selectedUsername }
+
+    if (!auth.isCurrentAdmin) {
+        MochiLazyCompactTitleScaffold(
+            title = "账号管理",
+            navigationIcon = { MochiBackButton() },
+        ) {
+            item {
+                MochiEmptyState(
+                    title = "需要管理员权限",
+                    message = "只有管理员账号可以进入账号管理。",
+                )
+            }
+        }
+        return
+    }
+
+    MochiLazyCompactTitleScaffold(
+        title = "账号管理",
+        navigationIcon = { MochiBackButton() },
+        contentSpacing = 16.dp,
+    ) {
+        item {
+            MochiListSection(
+                header = "全部账号 · ${accounts.size}",
+                footer = "UID 按创建顺序从 00001 开始递增。停用账号保留用户名和 UID，登录会被阻止。",
+            ) {
+                accounts.forEach { account ->
+                    val isSelf = account.username == auth.currentUsername
+                    MochiListRow(
+                        title = "@${account.handle.ifBlank { account.username }}",
+                        subtitle = buildString {
+                            append(account.displayName)
+                            append(" · UID ")
+                            append(formatNumericUid(account.numericId))
+                            if (isSelf) append(" · 当前账号")
+                            if (account.isAdmin) append(" · 管理员")
+                            if (account.disabled) append(" · 已停用")
+                        },
+                        leading = {
+                            MochiLucideIcon(
+                                if (account.isAdmin) "shield" else "user-round",
+                            )
+                        },
+                        chevron = true,
+                        onClick = { selectedUsername = account.username },
+                    )
+                }
+            }
+        }
+    }
+
+    selected?.let { account ->
+        val isSelf = account.username == auth.currentUsername
+        val actions = buildList {
+            add(MochiDialogAction("关闭", MochiDialogActionRole.Cancel))
+            if (!isSelf) {
+                add(
+                    MochiDialogAction(
+                        label = if (account.disabled) "启用账号" else "停用账号",
+                        role = if (account.disabled) {
+                            MochiDialogActionRole.Default
+                        } else {
+                            MochiDialogActionRole.Destructive
+                        },
+                    ) {
+                        val result = auth.setAccountDisabled(account.username, !account.disabled)
+                        onMessage(result.message)
+                        selectedUsername = null
+                    },
+                )
+                add(
+                    MochiDialogAction(
+                        label = if (account.isAdmin) "取消管理员" else "设为管理员",
+                        role = if (account.isAdmin) {
+                            MochiDialogActionRole.Default
+                        } else {
+                            MochiDialogActionRole.Primary
+                        },
+                    ) {
+                        val result = auth.setAccountAdmin(account.username, !account.isAdmin)
+                        onMessage(result.message)
+                        selectedUsername = null
+                    },
+                )
+            }
+        }
+        MochiDialog(
+            visible = true,
+            onDismissRequest = { selectedUsername = null },
+            title = "管理 @${account.handle.ifBlank { account.username }}",
+            message = buildString {
+                append(account.displayName)
+                append(" · UID ")
+                append(formatNumericUid(account.numericId))
+                if (isSelf) append("\n当前登录账号不能停用或取消管理员。")
+            },
+            actions = persistentListOf(*actions.toTypedArray()),
+        )
+    }
 }
 
 @Composable
