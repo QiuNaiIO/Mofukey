@@ -106,6 +106,14 @@ private val TanghuluContributors = listOf(
         contribution = "独立开发、交互设计与持续维护",
         imageKey = "user_avatar",
     ),
+    TanghuluContributor(
+        id = "top-xiaoshi",
+        name = "top-xiaoshi",
+        handle = "top-xiaoshi",
+        role = "Mofukey 朋友与支持者",
+        contribution = "朋友与社区支持",
+        imageKey = "contributor_top_xiaoshi",
+    ),
 )
 
 @Composable
@@ -215,7 +223,7 @@ internal fun ContributorTanghuluCard() {
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(360.dp),
+                    .height(420.dp),
             ) {
                 val widthPx = constraints.maxWidth.toFloat()
                 val heightPx = constraints.maxHeight.toFloat()
@@ -363,6 +371,6 @@ internal fun ContributorTanghuluCard() {
 }
 
 private const val RodX = 0.87f
-private const val RodTop = 0.32f
-private const val RodBottom = 0.96f
-private const val RodStep = 0.115f
+private const val RodTop = 0.30f
+private const val RodBottom = 0.97f
+private const val RodStep = 0.098f

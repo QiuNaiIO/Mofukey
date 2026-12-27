@@ -1,6 +1,20 @@
 # 更新记录
 
-![Mofukey v0.1.5 预览](https://raw.githubusercontent.com/QiuNaiIO/Mofukey/main/docs/release-preview.png)
+![Mofukey 预览](https://raw.githubusercontent.com/QiuNaiIO/Mofukey/main/docs/release-preview.png)
+
+## v0.1.7 - 2026-12-28
+
+![Mofukey v0.1.7 贡献者预览](https://raw.githubusercontent.com/QiuNaiIO/Mofukey/main/docs/release-preview.png)
+
+### Added
+
+- 关于页贡献者糖葫芦卡片加入 @top-xiaoshi，使用其真实 GitHub 头像；@QiuNaiIO（秋奈，Mofukey 作者）保留在贡献者名单中。
+- 贡献者卡片的可用高度和串杆间距按 7 个贡献者重新调整，新增头像球可以正常点击选择、拖动并串到杆子上。
+
+### Verified
+
+- Android 构建成功，桌面测试与分发构建成功。
+- 贡献者名单：feice11、aliencodingjava、MovTery、xenith198、yushu789、秋奈（@QiuNaiIO）、@top-xiaoshi。
 
 ## v0.1.6 - 2026-12-28
 
