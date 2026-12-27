@@ -2,6 +2,31 @@
 
 ![Mofukey v0.1.5 预览](https://raw.githubusercontent.com/QiuNaiIO/Mofukey/main/docs/release-preview.png)
 
+## v0.1.6 - 2026-12-28
+
+同步 QiuNaiIO/mochi-compose 最新发布能力，将 Mochi Compose、Mochi Icons 与 Mochi Markdown 从 0.8.0 升级到 0.8.1。
+
+![Mofukey v0.1.6 预览](https://raw.githubusercontent.com/QiuNaiIO/Mofukey/main/docs/release-preview.png)
+
+### Changed
+
+- Android 与桌面端统一升级：
+  - `io.github.feice11:mochi-compose:0.8.1`
+  - `io.github.feice11:mochi-icons:0.8.1`
+  - `io.github.feice11:mochi-markdown:0.8.1`
+- 同步 0.8.1 修复：`M3TextField` / `M3OutlinedTextField` 切换密码显示后的文字跳动，以及宽屏上 `MochiListCard` / `MochiListSection` 自定义内容在临时效果结束时的跳动。
+- 保持既有公开 API 接入，聊天、评论、追更、鸣谢卡片和后台提交逻辑全部按升级后的组件编译验证。
+
+### Verified
+
+- `./gradlew :app:assembleDebug`：Android 构建成功。
+- `./gradlew -PdesktopOnly=true :desktopApp:test :desktopApp:createDistributable`：桌面测试与分发构建成功。
+- 7 项测试通过：6 项媒体布局 + 1 项账号大小写 / 邮箱登录。
+
+### Note
+
+- QiuNaiIO/mochi-compose 的最新仓库提交还包含尚未发布到 Maven Central 的 iOS / Web 适配；项目当前发布矩阵仍以 Android 与桌面为主，后续接入 iOS / Web 时再切换对应源码模块。
+
 ## v0.1.5 - 2026-12-27
 
 修复帖子与头像点击入口，补齐统计详情、真实贡献者鸣谢卡片、组件库聊天与输入栏、评论和转帖附件、邮箱登录、内置浏览器、分享链接以及后台管理服务。

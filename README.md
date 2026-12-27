@@ -12,7 +12,7 @@ Android、Windows、macOS 和 Linux 共用同一套 Compose 界面源码，各�
 - **发布动态**：选择圈子板块、编辑 Markdown、实时预览；有内容时退出会提供保存草稿 / 不保存 / 继续编辑；发布后出现在主页和对应板块。
 - **圈子**：顶部搜索圈子，切走标签时自动关闭并清空；进入圈子详情后，在圈子信息卡下方显示默认 / 最新排序；整张卡牌可点击进入；板块顶部显示信息和关注按钮。
 - **消息**：顶部「动态 / 消息」分段；动态只放用户追更，官方公告走主页右上角按钮的独立页面；消息页用联系人入口展示 @我的 / 评论 / 赞，点击进入独立互动页；常驻搜索和聊天列表。
-- **私信**：沿用 Mochi 0.8.0 的 `MochiMessageRow` / `MochiMessageBubble` 与 `MochiContextMenu`；显示双方头像、时间与已读状态；支持回复 / 复制、加号资源面板、图片 / 视频 / 文件，以及 Android 应用内 `MediaRecorder` 直接录音后发送。
+- **私信**：沿用 Mochi 0.8.1 的 `MochiMessageRow` / `MochiMessageBubble` 与 `MochiContextMenu`；显示双方头像、时间与已读状态；支持回复 / 复制、加号资源面板、图片 / 视频 / 文件，以及 Android 应用内 `MediaRecorder` 直接录音后发送。
 - **用户主页与社交**：关注后显示「已关注」，再次点击可选择设置备注、订阅 / 取消订阅或取消关注；右上角三点菜单提供分享、查看资料、黑名单 / 移出黑名单和举报；独立资料页显示等级、个人签名、注册时间和用户 UID。
 - **我的**：164dp 封面、左对齐半叠头像、可分别进入详情页的动态 / 关注 / 粉丝卡片和等级卡；「更多」直接展示账号 UID 与身份。
 - **主题**：外观模式、壁纸取色、任意主题色、色板风格、对比度、纯黑背景。
@@ -55,7 +55,7 @@ Android、Linux、Windows 产物会阻塞式等待并附加到对应的 GitHub R
 macOS 产物由独立工作流补传，不阻塞主发布。
 Release 正文会自动从 `CHANGELOG.md` 提取当前版本小节，生成中文更新公告。
 补丁号不为 0 的版本会自动标记为预发布，GitHub Latest 保持最近一次补丁号为 0 的正式版。
-当前接入的是 Maven Central 已发布的 Mochi Compose / Icons / Markdown `0.8.0` Android / desktop 变体；
+当前接入的是 Maven Central 已发布的 Mochi Compose / Icons / Markdown `0.8.1` Android / desktop 变体；
 iOS 与 Web 需要 Mochi 的源码包装模块，尚未纳入这个发布矩阵。
 
 媒体查看器当前在 Android 使用 `VideoView` 播放本地 MP4；桌面端只显示视频封面占位。GIF 使用静态封面，HDR 目前是标签展示。`MediaItem` 已保留 `videoUrl`、`durationMs`、`hdr` 等字段，供后续接入 Media3、AVPlayer、libVLC/libmpv 和 HTML5 Video。
