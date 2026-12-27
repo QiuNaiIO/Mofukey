@@ -203,7 +203,8 @@ class DesktopResourcePicker : PlatformResourcePicker {
         val lower = name.lowercase()
         return when (kind) {
             ResourceKind.Image -> lower.endsWith(".jpg") || lower.endsWith(".jpeg") ||
-                lower.endsWith(".png") || lower.endsWith(".webp") || lower.endsWith(".bmp")
+                lower.endsWith(".png") || lower.endsWith(".webp") || lower.endsWith(".bmp") ||
+                lower.endsWith(".gif")
 
             ResourceKind.Video -> lower.endsWith(".mp4") || lower.endsWith(".mov") ||
                 lower.endsWith(".mkv") || lower.endsWith(".webm")
@@ -222,8 +223,52 @@ class DesktopResourcePicker : PlatformResourcePicker {
 class DesktopVoiceRecorder : PlatformVoiceRecorder {
     override val isAvailable: Boolean = false
 
-    override fun record(onResult: (ResourcePickResult) -> Unit) {
+    override fun start(onStarted: (Boolean) -> Unit) {
+        onStarted(false)
+    }
+
+    override fun stop(onResult: (ResourcePickResult) -> Unit) {
         onResult(ResourcePickResult.Failed)
+    }
+
+    override fun cancel() = Unit
+}
+
+class DesktopBackend : PlatformBackend {
+    override suspend fun submitReport(
+        targetType: String,
+        targetId: String,
+        reason: String,
+        content: String,
+        reporter: String,
+    ): Boolean = withContext(Dispatchers.IO) {
+        var connection: HttpURLConnection? = null
+        try {
+            connection = (URL("https://$MofukeyBackendDomain/api/reports")
+                .openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 6_000
+                readTimeout = 6_000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+            connection.outputStream.use { output ->
+                output.write(
+                    reportPayload(
+                        targetType = targetType,
+                        targetId = targetId,
+                        reason = reason,
+                        content = content,
+                        reporter = reporter,
+                    ).toByteArray(Charsets.UTF_8),
+                )
+            }
+            connection.responseCode in 200..299
+        } catch (_: Throwable) {
+            false
+        } finally {
+            connection?.disconnect()
+        }
     }
 }
 

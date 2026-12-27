@@ -46,7 +46,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.mofukey"
+        applicationId = "circle.mofukey.top"
         minSdk = 23
         targetSdk = 35
         versionCode = resolvedVersion.code
@@ -83,8 +83,9 @@ kotlin {
 
 dependencies {
     // 使用 Maven Central 当前已发布的最新稳定版；两个 Mochi 模块保持同一版本。
-    implementation("io.github.feice11:mochi-compose:0.7.0")
-    implementation("io.github.feice11:mochi-icons:0.7.0")
+    implementation("io.github.feice11:mochi-compose:0.8.0")
+    implementation("io.github.feice11:mochi-icons:0.8.0")
+    implementation("io.github.feice11:mochi-markdown:0.8.0")
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.exifinterface:exifinterface:1.3.7")

@@ -1,7 +1,9 @@
 package com.mofukey
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.SharedPreferences
 import android.app.Activity
 import android.provider.MediaStore
@@ -10,6 +12,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
+import android.media.MediaRecorder
 import android.net.Uri
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -33,6 +36,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.exifinterface.media.ExifInterface
 import java.io.File
 import java.net.HttpURLConnection
@@ -182,6 +186,60 @@ class AndroidVideoPlayer : PlatformVideoPlayer {
     }
 }
 
+class AndroidShare(private val context: Context) : PlatformShare {
+    override fun shareText(title: String, text: String, onResult: (Boolean) -> Unit) {
+        val shared = runCatching {
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, title)
+                putExtra(Intent.EXTRA_TEXT, text)
+            }
+            context.startActivity(
+                Intent.createChooser(intent, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }.isSuccess
+        onResult(shared)
+    }
+}
+
+class AndroidBackend : PlatformBackend {
+    override suspend fun submitReport(
+        targetType: String,
+        targetId: String,
+        reason: String,
+        content: String,
+        reporter: String,
+    ): Boolean = withContext(Dispatchers.IO) {
+        var connection: HttpURLConnection? = null
+        try {
+            connection = (URL("https://$MofukeyBackendDomain/api/reports")
+                .openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 6_000
+                readTimeout = 6_000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+            connection.outputStream.use { output ->
+                output.write(
+                    reportPayload(
+                        targetType = targetType,
+                        targetId = targetId,
+                        reason = reason,
+                        content = content,
+                        reporter = reporter,
+                    ).toByteArray(Charsets.UTF_8),
+                )
+            }
+            connection.responseCode in 200..299
+        } catch (_: Throwable) {
+            false
+        } finally {
+            connection?.disconnect()
+        }
+    }
+}
+
 class AndroidAppInfo(private val context: Context) : PlatformAppInfo {
     override val versionName: String
         get() = runCatching {
@@ -324,51 +382,132 @@ fun rememberAndroidResourcePicker(): PlatformResourcePicker {
 
 @Composable
 fun rememberAndroidVoiceRecorder(): PlatformVoiceRecorder {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val pending = remember { mutableStateOf<((ResourcePickResult) -> Unit)?>(null) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+    val context = LocalContext.current.applicationContext
+    val impl = remember(context) { AndroidVoiceRecorderImpl(context) }
+    val hasMicrophone = remember(context) {
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE)
+    }
+    val pending = remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val callback = pending.value
         pending.value = null
         if (callback == null) return@rememberLauncherForActivityResult
-        val uri = result.data?.data
-        if (result.resultCode != Activity.RESULT_OK || uri == null) {
-            callback(ResourcePickResult.Cancelled)
+        if (!granted) {
+            callback(false)
             return@rememberLauncherForActivityResult
         }
-        scope.launch {
-            val saved = importRecordedAudio(context, uri)
-            if (saved != null) {
-                callback(ResourcePickResult.Picked(ResourceKind.Voice, saved.absolutePath, "语音消息"))
-            } else {
-                callback(ResourcePickResult.Failed)
-            }
-        }
+        callback(impl.start())
     }
-    val available = remember(context) {
-        runCatching {
-            Intent(MediaStore.Audio.Media.RECORD_SOUND_ACTION)
-                .resolveActivity(context.packageManager) != null
-        }.getOrDefault(false)
-    }
-    return remember(launcher, available) {
+    return remember(impl, launcher, hasMicrophone) {
         object : PlatformVoiceRecorder {
-            override val isAvailable: Boolean = available
+            override val isAvailable: Boolean = hasMicrophone
 
-            override fun record(onResult: (ResourcePickResult) -> Unit) {
-                if (!available) {
-                    onResult(ResourcePickResult.Failed)
+            override fun start(onStarted: (Boolean) -> Unit) {
+                if (!hasMicrophone) {
+                    onStarted(false)
                     return
                 }
-                pending.value = onResult
+                if (impl.isRecording) {
+                    onStarted(true)
+                    return
+                }
+                if (ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.RECORD_AUDIO,
+                    ) == PackageManager.PERMISSION_GRANTED
+                ) {
+                    onStarted(impl.start())
+                    return
+                }
+                pending.value = onStarted
                 runCatching {
-                    launcher.launch(Intent(MediaStore.Audio.Media.RECORD_SOUND_ACTION))
+                    launcher.launch(Manifest.permission.RECORD_AUDIO)
                 }.onFailure {
                     pending.value = null
-                    onResult(ResourcePickResult.Failed)
+                    onStarted(false)
                 }
             }
+
+            override fun stop(onResult: (ResourcePickResult) -> Unit) {
+                onResult(impl.stop())
+            }
+
+            override fun cancel() {
+                impl.cancel()
+            }
         }
+    }
+}
+
+private class AndroidVoiceRecorderImpl(
+    private val context: Context,
+) {
+    private var recorder: MediaRecorder? = null
+    private var outputFile: File? = null
+
+    val isRecording: Boolean
+        get() = recorder != null
+
+    @Suppress("DEPRECATION")
+    fun start(): Boolean {
+        if (recorder != null) return true
+        val file = File(
+            context.filesDir,
+            "resources/voice_${System.currentTimeMillis()}.m4a",
+        ).also { it.parentFile?.mkdirs() }
+        val next = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            MediaRecorder(context)
+        } else {
+            MediaRecorder()
+        }
+        return runCatching {
+            next.setAudioSource(MediaRecorder.AudioSource.MIC)
+            next.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            next.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            next.setAudioEncodingBitRate(128_000)
+            next.setAudioSamplingRate(44_100)
+            next.setOutputFile(file.absolutePath)
+            next.prepare()
+            next.start()
+            recorder = next
+            outputFile = file
+            true
+        }.getOrElse {
+            runCatching { next.release() }
+            file.delete()
+            false
+        }
+    }
+
+    fun stop(): ResourcePickResult {
+        val current = recorder
+        val file = outputFile
+        recorder = null
+        outputFile = null
+        if (current == null || file == null) return ResourcePickResult.Failed
+        val stopped = runCatching { current.stop() }.isSuccess
+        runCatching { current.release() }
+        if (!stopped || !file.exists() || file.length() == 0L) {
+            file.delete()
+            return ResourcePickResult.Failed
+        }
+        return ResourcePickResult.Picked(
+            kind = ResourceKind.Voice,
+            path = file.absolutePath,
+            displayName = "语音消息",
+        )
+    }
+
+    fun cancel() {
+        val current = recorder
+        val file = outputFile
+        recorder = null
+        outputFile = null
+        if (current != null) {
+            runCatching { current.stop() }
+            runCatching { current.release() }
+        }
+        file?.delete()
     }
 }
 

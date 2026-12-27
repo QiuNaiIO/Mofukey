@@ -31,6 +31,7 @@ fun main() = application {
             LocalProfileImagePicker provides imagePicker,
             LocalPlatformResourcePicker provides resourcePicker,
             LocalPlatformVoiceRecorder provides voiceRecorder,
+            LocalPlatformBackend provides DesktopBackend(),
             LocalPlatformCrypto provides crypto,
             LocalPlatformTilt provides tilt,
             LocalPlatformAppInfo provides appInfo,

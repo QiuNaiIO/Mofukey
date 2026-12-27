@@ -9,3 +9,5 @@ captures/
 .cxx/
 app/build/
 release-notes.md
+server/.env
+server/*.tmp

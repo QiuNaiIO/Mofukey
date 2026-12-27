@@ -134,6 +134,7 @@ internal fun MofukeyAuthScreen(
     var mode by rememberSaveable { mutableStateOf(0) }
     var displayName by rememberSaveable { mutableStateOf("") }
     var username by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var confirmPassword by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
@@ -196,11 +197,15 @@ internal fun MofukeyAuthScreen(
                 MochiTextField(
                     value = username,
                     onValueChange = {
-                        if (it.length <= 20) username = it
+                        if (it.length <= if (registering) 20 else 100) username = it
                         error = null
                     },
-                    placeholder = "用户名（5–15 位字母、数字、下划线）",
-                    maxLength = 20,
+                    placeholder = if (registering) {
+                        "用户名（5–15 位字母、数字、下划线）"
+                    } else {
+                        "用户名或邮箱"
+                    },
+                    maxLength = if (registering) 20 else 100,
                     leading = { MochiLucideIcon("at-sign", size = 20.dp) },
                 )
                 if (registering) {
@@ -213,6 +218,16 @@ internal fun MofukeyAuthScreen(
                         placeholder = "显示名称（昵称，最多 50 个字符）",
                         maxLength = 50,
                         leading = { MochiLucideIcon("user-round", size = 20.dp) },
+                    )
+                    MochiTextField(
+                        value = email,
+                        onValueChange = {
+                            if (it.length <= 100) email = it
+                            error = null
+                        },
+                        placeholder = "邮箱（可选，用于邮箱登录）",
+                        maxLength = 100,
+                        leading = { MochiLucideIcon("mail", size = 20.dp) },
                     )
                 }
                 MochiTextField(
@@ -249,7 +264,7 @@ internal fun MofukeyAuthScreen(
                 MochiButton(
                     onClick = {
                         val result = if (registering) {
-                            auth.register(displayName, username, password, confirmPassword)
+                            auth.register(displayName, username, password, confirmPassword, email)
                         } else {
                             auth.login(username, password)
                         }

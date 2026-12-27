@@ -21,8 +21,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.launch
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiBarButton
@@ -119,12 +122,42 @@ internal fun OfficialMessagesScreen(
     }
 }
 
+private data class MembershipPlan(
+    val tier: MemberTier,
+    val title: String,
+    val price: String,
+    val period: String,
+    val description: String,
+    val perks: List<String>,
+)
+
+private val MembershipPlans = listOf(
+    MembershipPlan(
+        tier = MemberTier.Monthly,
+        title = "月度发电",
+        price = "¥3",
+        period = " / 月",
+        description = "一杯饮料的金额，支持 Mofukey 继续更新。",
+        perks = listOf("专属会员徽标", "名字标志", "会员身份优先展示"),
+    ),
+    MembershipPlan(
+        tier = MemberTier.Annual,
+        title = "年度发电",
+        price = "¥68",
+        period = " / 年",
+        description = "一次支持一整年，获得年度会员标识。",
+        perks = listOf("包含月度权益", "年度会员徽章", "优先体验新功能"),
+    ),
+)
+
 @Composable
 internal fun MembershipScreen(
     profileState: MofukeyProfileState,
     onMessage: (String) -> Unit,
 ) {
     val profile = profileState.profile
+    var selectedPlan by remember { mutableStateOf<MembershipPlan?>(null) }
+    var cancelMembership by remember { mutableStateOf(false) }
     MochiLazyCompactTitleScaffold(
         title = "会员",
         navigationIcon = { MochiBackButton() },
@@ -187,21 +220,84 @@ internal fun MembershipScreen(
             }
         }
         item {
-            MochiListSection {
-                MochiListRow(
-                    title = "会员开通与续费",
-                    subtitle = "当前版本暂不在商店中展示，后续开放",
-                    trailing = {
-                        Text(
-                            text = "敬请期待",
-                            style = MochiTheme.textStyles.footnote,
-                            color = MochiTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                    onClick = { onMessage("会员开通方式会在后续版本开放") },
-                )
+            MochiListSection(
+                header = "选择支持方式",
+                footer = "当前为本地订阅流程；发起真实支付前会由后台订单接口处理。",
+            ) {
+                MembershipPlans.forEach { plan ->
+                    val active = profile.membership == plan.tier
+                    MochiListRow(
+                        title = plan.title,
+                        subtitle = "${plan.price}${plan.period} · ${plan.description}",
+                        leading = { MochiLucideIcon(if (active) "check" else "heart") },
+                        trailing = {
+                            Text(
+                                text = if (active) "已订阅" else "选择",
+                                style = MochiTheme.textStyles.footnote.prominent(),
+                                color = MochiTheme.colorScheme.primary,
+                            )
+                        },
+                        onClick = { selectedPlan = plan },
+                    )
+                }
+                if (profile.membership != MemberTier.Free) {
+                    MochiListRow(
+                        title = "取消当前订阅",
+                        subtitle = "保留当前资料，仅取消会员身份",
+                        leading = { MochiLucideIcon("x") },
+                        destructive = true,
+                        onClick = { cancelMembership = true },
+                    )
+                }
             }
         }
+        item {
+            MochiListSection(header = "发电权益") {
+                MembershipPlans.flatMap { it.perks }.distinct().forEach { perk ->
+                    MochiListRow(
+                        title = perk,
+                        leading = { MochiLucideIcon("sparkles") },
+                    )
+                }
+            }
+        }
+    }
+
+    selectedPlan?.let { plan ->
+        MochiDialog(
+            visible = true,
+            onDismissRequest = { selectedPlan = null },
+            title = "确认订阅",
+            message = "将开通 ${plan.title}：${plan.price}${plan.period}。当前为本地演示订单，真实支付将在后台接入后发起。",
+            actions = persistentListOf(
+                MochiDialogAction("再想想", MochiDialogActionRole.Cancel),
+                MochiDialogAction(
+                    label = if (profile.membership == plan.tier) "续订" else "确认订阅",
+                    role = MochiDialogActionRole.Primary,
+                ) {
+                    profileState.updateProfile { it.copy(membership = plan.tier) }
+                    selectedPlan = null
+                    onMessage("已开通 ${plan.title}")
+                },
+            ),
+        )
+    }
+
+    if (cancelMembership) {
+        MochiDialog(
+            visible = true,
+            onDismissRequest = { cancelMembership = false },
+            title = "取消订阅？",
+            message = "取消后会员身份会恢复为普通用户。",
+            actions = persistentListOf(
+                MochiDialogAction("保留会员", MochiDialogActionRole.Cancel),
+                MochiDialogAction("取消订阅", MochiDialogActionRole.Destructive) {
+                    profileState.updateProfile { it.copy(membership = MemberTier.Free) }
+                    cancelMembership = false
+                    onMessage("已取消订阅")
+                },
+            ),
+        )
     }
 }
 
@@ -211,6 +307,7 @@ internal fun UserProfileScreen(
     state: MofukeyAppState,
     onOpenChat: (String) -> Unit,
     onOpenPost: (String) -> Unit,
+    onOpenProfile: (String) -> Unit,
     onOpenUserInfo: (String) -> Unit,
     onOpenMedia: (String, Int) -> Unit,
     onMessage: (String) -> Unit,
@@ -258,11 +355,16 @@ internal fun UserProfileScreen(
     val remark = social.remarkFor(user.id)
     val handle = user.handle.ifBlank { user.id }
     val clipboard = LocalClipboardManager.current
+    val platformShare = LocalPlatformShare.current
     val shareSheet = rememberMochiSheetState()
     var profileMenuOpen by remember { mutableStateOf(false) }
     var followMenuOpen by remember { mutableStateOf(false) }
     var remarkDialogOpen by remember { mutableStateOf(false) }
     var remarkDraft by remember(user.id, remark) { mutableStateOf(remark) }
+    var reportUserOpen by remember(user.id) { mutableStateOf(false) }
+    var reportUserText by remember(user.id) { mutableStateOf("") }
+    val platformBackend = LocalPlatformBackend.current
+    val reportScope = rememberCoroutineScope()
     val sharePreview = MochiSharePreview(
         title = user.name,
         subtitle = "@$handle · ${(user.bio.ifBlank { "Mofukey 用户" }).take(40)}",
@@ -300,6 +402,42 @@ internal fun UserProfileScreen(
                 onMessage("用户资料已复制")
             },
         ),
+        MochiShareTarget(
+            id = "link",
+            label = "复制主页链接",
+            icon = { ProfileShareTargetTile(icon = "link") },
+            onClick = {
+                clipboard.setText(AnnotatedString(profileShareUrl(handle)))
+                shareSheet.hide()
+                onMessage("主页链接已复制")
+            },
+        ),
+        MochiShareTarget(
+            id = "system-share",
+            label = "分享到其他平台",
+            icon = { ProfileShareTargetTile(icon = "share-2") },
+            onClick = {
+                val link = profileShareUrl(handle)
+                val text = "${user.name}（@$handle）\n${user.bio}\n$link"
+                val share = platformShare
+                if (share != null) {
+                    share.shareText("分享用户主页", text) { opened ->
+                        if (opened) {
+                            shareSheet.hide()
+                            onMessage("已打开系统分享")
+                        } else {
+                            clipboard.setText(AnnotatedString(text))
+                            shareSheet.hide()
+                            onMessage("系统分享不可用，资料和链接已复制")
+                        }
+                    }
+                } else {
+                    clipboard.setText(AnnotatedString(text))
+                    shareSheet.hide()
+                    onMessage("资料和链接已复制，可粘贴到其他平台")
+                }
+            },
+        ),
     )
     val profileMenuItems = remember(user.id, blocked, user.name, handle) {
         persistentListOf(
@@ -325,8 +463,8 @@ internal fun UserProfileScreen(
                 label = "举报",
                 icon = { tint -> MochiLucideIcon("flag", tint = tint, size = 20.dp) },
                 onClick = {
-                    social.reportUser(user.id)
-                    onMessage("已提交对 ${user.name} 的举报")
+                    reportUserText = ""
+                    reportUserOpen = true
                 },
             ),
         )
@@ -530,7 +668,7 @@ internal fun UserProfileScreen(
                     post = posts[index],
                     socialState = social,
                     profileState = state.profile,
-                    onOpenProfile = { },
+                    onOpenProfile = onOpenProfile,
                     onOpenPost = { onOpenPost(posts[index].id) },
                     onOpenMedia = onOpenMedia,
                     onMessage = onMessage,
@@ -550,6 +688,7 @@ internal fun UserProfileScreen(
             visible = followMenuOpen,
             onDismissRequest = { followMenuOpen = false },
             title = "关注设置",
+            dismissOnOutsideTap = true,
             actions = persistentListOf(MochiDialogAction("关闭", MochiDialogActionRole.Cancel)),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -613,6 +752,52 @@ internal fun UserProfileScreen(
                 maxLength = 30,
                 singleLine = true,
             )
+        }
+        MochiDialog(
+            visible = reportUserOpen,
+            onDismissRequest = { reportUserOpen = false },
+            title = "举报 ${user.name}",
+            actions = persistentListOf(
+                MochiDialogAction("取消", MochiDialogActionRole.Cancel),
+                MochiDialogAction(
+                    label = "提交举报",
+                    role = MochiDialogActionRole.Destructive,
+                    enabled = reportUserText.isNotBlank(),
+                ) {
+                    val submittedContent = reportUserText
+                    social.reportUser(user.id, reportUserText)
+                    reportUserText = ""
+                    reportUserOpen = false
+                    onMessage("已提交对 ${user.name} 的举报")
+                    if (platformBackend != null && submittedContent.isNotBlank()) {
+                        reportScope.launch {
+                            platformBackend.submitReport(
+                                targetType = "user",
+                                targetId = user.id,
+                                reason = "用户举报",
+                                content = submittedContent,
+                                reporter = state.profile.profile.displayName,
+                            )
+                        }
+                    }
+                },
+            ),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "请填写举报原因或具体内容，方便后续审核。",
+                    style = MochiTheme.textStyles.footnote,
+                    color = MochiTheme.colorScheme.onSurfaceVariant,
+                )
+                MochiTextField(
+                    value = reportUserText,
+                    onValueChange = { if (it.length <= 300) reportUserText = it },
+                    placeholder = "举报内容",
+                    maxLength = 300,
+                    singleLine = false,
+                    maxLines = 5,
+                )
+            }
         }
     }
 }
@@ -930,6 +1115,12 @@ internal fun PostDetailScreen(
     )
     var replyText by remember(postId) { mutableStateOf("") }
     var repostText by remember(postId) { mutableStateOf(social.repostComment(post.id)) }
+    val replyAttachments = remember(postId) { mutableStateListOf<ChatAttachment>() }
+    val repostAttachments = remember(postId, reposted) {
+        mutableStateListOf<ChatAttachment>().apply {
+            addAll(social.repostAttachments(post.id))
+        }
+    }
 
     MochiToolbarScaffold(
         modifier = Modifier
@@ -1094,15 +1285,49 @@ internal fun PostDetailScreen(
                         )
                     } else {
                         comments.forEach { comment ->
-                            MochiListRow(
-                                title = buildString {
-                                    append(comment.authorName)
-                                    if (comment.authorName == post.user.name) append(" · 楼主")
-                                },
-                                subtitle = comment.text,
-                                value = comment.timeLabel,
-                                leading = { MochiLucideIcon("message-circle") },
-                            )
+                            if (comment.attachments.isEmpty()) {
+                                MochiListRow(
+                                    title = buildString {
+                                        append(comment.authorName)
+                                        if (comment.authorName == post.user.name) append(" · 楼主")
+                                    },
+                                    subtitle = comment.text,
+                                    value = comment.timeLabel,
+                                    leading = { MochiLucideIcon("message-circle") },
+                                )
+                            } else {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = buildString {
+                                                append(comment.authorName)
+                                                if (comment.authorName == post.user.name) append(" · 楼主")
+                                            },
+                                            style = MochiTheme.textStyles.navTitle.prominent(),
+                                            color = MochiTheme.colorScheme.onSurface,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Text(
+                                            text = comment.timeLabel,
+                                            style = MochiTheme.textStyles.footnote,
+                                            color = MochiTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    if (comment.text.isNotBlank()) {
+                                        Text(
+                                            text = comment.text,
+                                            style = MochiTheme.textStyles.body,
+                                            color = MochiTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    SocialAttachmentStrip(comment.attachments)
+                                }
+                            }
                         }
                     }
                 }
@@ -1113,7 +1338,10 @@ internal fun PostDetailScreen(
 
     MochiSheet(
         state = replySheet,
-        onDismiss = { replyText = "" },
+        onDismiss = {
+            replyText = ""
+            replyAttachments.clear()
+        },
     ) {
         MochiSheetHeader(
             title = "写评论",
@@ -1123,32 +1351,27 @@ internal fun PostDetailScreen(
         )
         MochiSheetContent {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                MochiTextField(
+                PostComposerBar(
                     value = replyText,
                     onValueChange = { if (it.length <= 200) replyText = it },
                     placeholder = "写评论…",
+                    attachments = replyAttachments,
                     maxLength = 200,
-                    singleLine = false,
-                    maxLines = 4,
-                )
-                MochiButton(
-                    onClick = {
+                    onMessage = onMessage,
+                    onSend = {
                         social.addComment(
                             postId = post.id,
                             authorName = profile.displayName,
                             text = replyText,
+                            attachments = replyAttachments.toList(),
                         )
                         replyText = ""
+                        replyAttachments.clear()
                         replyFilter = 0
                         replySheet.hide()
                         onMessage("回复已发布")
                     },
-                    enabled = replyText.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth(),
-                    style = MochiButtonStyle.Filled,
-                ) {
-                    Text("发布回复")
-                }
+                )
             }
         }
     }
@@ -1186,23 +1409,35 @@ internal fun PostDetailScreen(
                         )
                     }
                 }
-                MochiTextField(
+                PostComposerBar(
                     value = repostText,
                     onValueChange = { if (it.length <= 200) repostText = it },
                     placeholder = "说点什么吧，也可以不写",
+                    attachments = repostAttachments,
                     maxLength = 200,
-                    singleLine = false,
-                    maxLines = 4,
+                    onMessage = onMessage,
+                    allowEmpty = true,
+                    onSend = {
+                        social.repost(
+                            postId = post.id,
+                            comment = repostText,
+                            attachments = repostAttachments.toList(),
+                        )
+                        repostText = ""
+                        repostSheet.hide()
+                        onMessage(if (reposted) "已更新转帖" else "已转帖")
+                    },
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (reposted) {
+                if (reposted) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
                         MochiButton(
                             onClick = {
                                 social.cancelRepost(post.id)
                                 repostText = ""
+                                repostAttachments.clear()
                                 repostSheet.hide()
                                 onMessage("已取消转帖")
                             },
@@ -1211,17 +1446,6 @@ internal fun PostDetailScreen(
                         ) {
                             Text("取消转帖")
                         }
-                    }
-                    MochiButton(
-                        onClick = {
-                            social.repost(post.id, repostText)
-                            repostSheet.hide()
-                            onMessage(if (repostText.isBlank()) "已转帖" else "已转帖并写下想说的话")
-                        },
-                        modifier = Modifier.weight(1f),
-                        style = MochiButtonStyle.Filled,
-                    ) {
-                        Text(if (reposted) "更新转帖" else "转发")
                     }
                 }
             }

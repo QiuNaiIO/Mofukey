@@ -3,12 +3,15 @@ package com.mofukey
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.serialization.SerialName
@@ -18,6 +21,7 @@ import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
 import ui.feice.mochi.basic.MochiDialogScrollContent
 import ui.feice.mochi.basic.Text
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.prominent
 
@@ -145,6 +149,7 @@ internal fun MofukeyUpdateDialog(
     onOpenRelease: (String) -> Unit,
 ) {
     val release = result.release
+    val releaseUrl = release?.url.orEmpty()
     val latest = result.latestVersion?.toString()
     val title = when {
         result.error != null -> "检查更新失败"
@@ -154,38 +159,43 @@ internal fun MofukeyUpdateDialog(
     val message = when {
         result.error != null -> result.error
         result.hasUpdate -> "当前版本 v$currentVersion，最新${channel.label} v${latest.orEmpty()}。"
-        else -> "当前已是最新${channel.label} v${latest ?: currentVersion}。"
+        else -> "当前已是最新版本。"
     }
-    val actions = persistentListOf(
-        MochiDialogAction("关闭", MochiDialogActionRole.Cancel),
-        *(
-            if (release?.url.isNullOrBlank()) {
-                emptyArray()
-            } else {
-                arrayOf(
-                    MochiDialogAction(
-                        label = if (result.hasUpdate) "前往更新" else "查看发布页",
-                        role = MochiDialogActionRole.Primary,
-                        onClick = { onOpenRelease(release.url) },
-                    ),
-                )
-            }
-        ),
-    )
+    val actions = buildList {
+        add(MochiDialogAction("关闭", MochiDialogActionRole.Cancel))
+        if (result.hasUpdate && releaseUrl.isNotBlank()) {
+            add(
+                MochiDialogAction(
+                    label = "前往更新",
+                    role = MochiDialogActionRole.Primary,
+                    onClick = { onOpenRelease(releaseUrl) },
+                ),
+            )
+        }
+    }.toTypedArray()
     MochiDialog(
         visible = true,
         onDismissRequest = onDismiss,
         title = title,
         message = message,
-        actions = actions,
+        actions = persistentListOf(*actions),
         content = {
-            if (release != null) {
+            if (result.hasUpdate && release != null) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    MofukeyImage(
+                        key = "release_preview",
+                        contentDescription = "新版本界面预览",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(168.dp)
+                            .clip(MochiRoundedRectangle(16.dp)),
+                    )
                     Text(
                         text = release.name.ifBlank { release.tag },
                         style = MochiTheme.textStyles.headlineSmall.prominent(),

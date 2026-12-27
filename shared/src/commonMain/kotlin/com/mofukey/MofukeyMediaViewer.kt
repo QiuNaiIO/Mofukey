@@ -36,7 +36,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import ui.feice.mochi.basic.MochiBarGroup
+import ui.feice.mochi.basic.MochiBarGroupItem
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.navigation.MochiBackButton
@@ -50,6 +54,7 @@ internal fun MediaViewerScreen(
     postId: String,
     initialIndex: Int,
     state: MofukeyAppState,
+    onMessage: (String) -> Unit,
 ) {
     val media = state.social
         .allPosts(state.profile.profile, state.profile.avatarPath)
@@ -84,6 +89,8 @@ internal fun MediaViewerScreen(
     )
     var zoomed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    val platformShare = LocalPlatformShare.current
     LaunchedEffect(pagerState.currentPage) {
         zoomed = false
     }
@@ -170,6 +177,35 @@ internal fun MediaViewerScreen(
                     color = Color.White.copy(alpha = 0.62f),
                     modifier = Modifier.padding(top = 4.dp),
                 )
+            }
+            MochiBarGroup(modifier = Modifier.padding(top = 10.dp)) {
+                MochiBarGroupItem(
+                    onClick = {
+                        val link = postShareUrl(postId)
+                        val share = platformShare
+                        if (share != null) {
+                            share.shareText("分享图片", link) { opened ->
+                                if (!opened) {
+                                    clipboard.setText(AnnotatedString(link))
+                                    onMessage("链接已复制")
+                                }
+                            }
+                        } else {
+                            clipboard.setText(AnnotatedString(link))
+                            onMessage("链接已复制")
+                        }
+                    },
+                ) {
+                    MochiLucideIcon("share-2", contentDescription = "分享")
+                }
+                MochiBarGroupItem(
+                    onClick = {
+                        clipboard.setText(AnnotatedString(postShareUrl(postId)))
+                        onMessage("链接已复制")
+                    },
+                ) {
+                    MochiLucideIcon("link", contentDescription = "复制链接")
+                }
             }
         }
     }

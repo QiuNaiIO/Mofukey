@@ -8,6 +8,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,15 +34,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,18 +66,22 @@ import ui.feice.mochi.basic.MochiBadge
 import ui.feice.mochi.basic.MochiBarGroup
 import ui.feice.mochi.basic.MochiBarGroupItem
 import ui.feice.mochi.basic.MochiBarButton
+import ui.feice.mochi.basic.MochiChip
+import ui.feice.mochi.basic.MochiChipGroup
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
+import ui.feice.mochi.basic.MochiComposerBar
 import ui.feice.mochi.basic.MochiEmptyState
 import ui.feice.mochi.basic.MochiFloatingActionButton
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiIconDropdown
 import ui.feice.mochi.basic.MochiItem
 import ui.feice.mochi.basic.MochiSearchBar
+import ui.feice.mochi.basic.MochiRemovableChip
 import ui.feice.mochi.basic.MochiSegmentedControl
 import ui.feice.mochi.basic.MochiSegmentedDefaults
 import ui.feice.mochi.basic.MochiSheet
@@ -244,7 +252,7 @@ internal fun HomeScreen(
             MochiFloatingActionButton(
                 onClick = onCreatePost,
                 size = 60.dp,
-                colors = MochiButtonDefaults.colors(MochiButtonStyle.Tonal),
+                colors = MochiButtonDefaults.colors(MochiButtonStyle.ProminentGlass),
             ) {
                 MochiLucideIcon(
                     "plus",
@@ -526,6 +534,14 @@ internal fun PostCard(
     var commentDraft by rememberSaveable(post.id) { mutableStateOf("") }
     var menuOpen by remember { mutableStateOf(false) }
     var repostText by remember { mutableStateOf("") }
+    var reportOpen by remember(post.id) { mutableStateOf(false) }
+    var reportText by remember(post.id) { mutableStateOf("") }
+    val commentAttachments = remember(post.id) { mutableStateListOf<ChatAttachment>() }
+    val repostAttachments = remember(post.id, post.id in socialState.memory.repostedPosts) {
+        mutableStateListOf<ChatAttachment>().apply {
+            addAll(socialState.repostAttachments(post.id))
+        }
+    }
     val shareSheet = rememberMochiSheetState()
     val commentSheet = rememberMochiSheetState(
         detents = listOf(MochiSheetDetent.Medium),
@@ -545,6 +561,9 @@ internal fun PostCard(
         post.resolvedMedia()
     }
     val clipboard = LocalClipboardManager.current
+    val platformShare = LocalPlatformShare.current
+    val platformBackend = LocalPlatformBackend.current
+    val reportScope = rememberCoroutineScope()
     val menuItems = remember(post.id, followed) {
         persistentListOf(
             MochiItem(
@@ -577,8 +596,8 @@ internal fun PostCard(
                 divider = true,
                 icon = { tint -> MochiLucideIcon("flag", tint = tint, size = 20.dp) },
                 onClick = {
-                    socialState.reportPost(post.id)
-                    onMessage("已提交对这条动态的举报")
+                    reportText = ""
+                    reportOpen = true
                 },
             ),
             MochiItem(
@@ -628,6 +647,46 @@ internal fun PostCard(
             },
         ),
         MochiShareTarget(
+            id = "link",
+            label = "复制链接",
+            icon = {
+                ShareTargetTile(icon = "link")
+            },
+            onClick = {
+                clipboard.setText(AnnotatedString(postShareUrl(post.id)))
+                shareSheet.hide()
+                onMessage("链接已复制")
+            },
+        ),
+        MochiShareTarget(
+            id = "system-share",
+            label = "分享到其他平台",
+            icon = {
+                ShareTargetTile(icon = "share-2")
+            },
+            onClick = {
+                val link = postShareUrl(post.id)
+                val shareText = "${post.user.name} 的动态：\n${post.text}\n\n$link"
+                val share = platformShare
+                if (share != null) {
+                    share.shareText("分享动态", shareText) { opened ->
+                        if (opened) {
+                            shareSheet.hide()
+                            onMessage("已打开系统分享")
+                        } else {
+                            clipboard.setText(AnnotatedString(shareText))
+                            shareSheet.hide()
+                            onMessage("系统分享不可用，内容和链接已复制")
+                        }
+                    }
+                } else {
+                    clipboard.setText(AnnotatedString(shareText))
+                    shareSheet.hide()
+                    onMessage("内容和链接已复制，可粘贴到其他平台")
+                }
+            },
+        ),
+        MochiShareTarget(
             id = "repost",
             label = "转帖",
             icon = {
@@ -657,7 +716,14 @@ internal fun PostCard(
             .fillMaxWidth()
             .mochiSheetBackdrop(shareSheet)
             .mochiSheetBackdrop(commentSheet)
-            .mochiSheetBackdrop(repostSheet),
+            .mochiSheetBackdrop(repostSheet)
+            .then(
+                if (onOpenPost != null) {
+                    Modifier.clickable(onClick = onOpenPost)
+                } else {
+                    Modifier
+                },
+            ),
     ) {
         Column(
             modifier = Modifier
@@ -703,23 +769,18 @@ internal fun PostCard(
                     )
                 }
                 if (post.user.id != "me") {
-                    MochiIconDropdown(
-                        expanded = menuOpen,
-                        onExpandedChange = { menuOpen = it },
-                        items = menuItems,
-                        onItemClick = {},
-                        icon = {
-                            MochiLucideIcon(
-                                "ellipsis",
-                                size = 20.dp,
-                                contentDescription = "更多操作",
-                            )
-                        },
-                    )
+                    MochiIconButton(onClick = { menuOpen = true }) {
+                        MochiLucideIcon(
+                            "ellipsis",
+                            size = 20.dp,
+                            contentDescription = "更多操作",
+                        )
+                    }
                 }
             }
 
-            if (reposted && repostComment.isNotBlank()) {
+            val storedRepostAttachments = socialState.repostAttachments(post.id)
+            if (reposted && (repostComment.isNotBlank() || storedRepostAttachments.isNotEmpty())) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -728,11 +789,16 @@ internal fun PostCard(
                         .then(openPostModifier)
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                 ) {
-                    Text(
-                        text = "我的转帖：$repostComment",
-                        style = MochiTheme.textStyles.footnote,
-                        color = MochiTheme.colorScheme.onPrimaryContainer,
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (repostComment.isNotBlank()) {
+                            Text(
+                                text = "我的转帖：$repostComment",
+                                style = MochiTheme.textStyles.footnote,
+                                color = MochiTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
+                        SocialAttachmentStrip(storedRepostAttachments)
+                    }
                 }
             }
 
@@ -802,7 +868,10 @@ internal fun PostCard(
 
     MochiSheet(
         state = commentSheet,
-        onDismiss = { commentDraft = "" },
+        onDismiss = {
+            commentDraft = ""
+            commentAttachments.clear()
+        },
     ) {
         MochiSheetHeader(
             title = "回复",
@@ -831,34 +900,30 @@ internal fun PostCard(
                                 style = MochiTheme.textStyles.body,
                                 color = MochiTheme.colorScheme.onSurface,
                             )
+                            SocialAttachmentStrip(comment.attachments)
                         }
                     }
                 }
-                MochiTextField(
+                PostComposerBar(
                     value = commentDraft,
                     onValueChange = { if (it.length <= 200) commentDraft = it },
                     placeholder = "写下你的回复…",
+                    attachments = commentAttachments,
                     maxLength = 200,
-                    singleLine = false,
-                    maxLines = 3,
-                )
-                MochiButton(
-                    onClick = {
+                    onMessage = onMessage,
+                    onSend = {
                         socialState.addComment(
                             postId = post.id,
                             authorName = profileState.profile.displayName,
                             text = commentDraft,
+                            attachments = commentAttachments.toList(),
                         )
                         commentDraft = ""
+                        commentAttachments.clear()
                         commentSheet.hide()
                         onMessage("回复已发布")
                     },
-                    enabled = commentDraft.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth(),
-                    style = MochiButtonStyle.Filled,
-                ) {
-                    Text("发表回复")
-                }
+                )
             }
         }
     }
@@ -896,23 +961,35 @@ internal fun PostCard(
                         )
                     }
                 }
-                MochiTextField(
+                PostComposerBar(
                     value = repostText,
                     onValueChange = { if (it.length <= 200) repostText = it },
                     placeholder = "说点什么吧，也可以不写",
+                    attachments = repostAttachments,
                     maxLength = 200,
-                    singleLine = false,
-                    maxLines = 4,
+                    onMessage = onMessage,
+                    allowEmpty = true,
+                    onSend = {
+                        socialState.repost(
+                            postId = post.id,
+                            comment = repostText,
+                            attachments = repostAttachments.toList(),
+                        )
+                        repostText = ""
+                        repostSheet.hide()
+                        onMessage(if (reposted) "已更新转帖" else "已转帖")
+                    },
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (reposted) {
+                if (reposted) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
                         MochiButton(
                             onClick = {
                                 socialState.cancelRepost(post.id)
                                 repostText = ""
+                                repostAttachments.clear()
                                 repostSheet.hide()
                                 onMessage("已取消转帖")
                             },
@@ -921,17 +998,6 @@ internal fun PostCard(
                         ) {
                             Text("取消转帖")
                         }
-                    }
-                    MochiButton(
-                        onClick = {
-                            socialState.repost(post.id, repostText)
-                            repostSheet.hide()
-                            onMessage(if (repostText.isBlank()) "已转帖" else "已转帖并写下想说的话")
-                        },
-                        modifier = Modifier.weight(1f),
-                        style = MochiButtonStyle.Filled,
-                    ) {
-                        Text(if (reposted) "更新转帖" else "转帖")
                     }
                 }
             }
@@ -944,6 +1010,254 @@ internal fun PostCard(
         contacts = shareContacts,
         targets = shareTargets,
     )
+    MochiDialog(
+        visible = menuOpen,
+        onDismissRequest = { menuOpen = false },
+        title = "帖子操作",
+        dismissOnOutsideTap = true,
+        actions = persistentListOf(MochiDialogAction("关闭", MochiDialogActionRole.Cancel)),
+    ) {
+        MochiListCard(showDividers = true) {
+            menuItems.forEach { item ->
+                MochiListRow(
+                    title = item.label,
+                    leading = item.icon?.let { icon ->
+                        {
+                            icon(
+                                if (item.destructive) {
+                                    MochiTheme.colorScheme.error
+                                } else {
+                                    MochiTheme.colorScheme.onSurface
+                                },
+                            )
+                        }
+                    },
+                    onClick = {
+                        menuOpen = false
+                        item.onClick?.invoke()
+                    },
+                )
+            }
+        }
+    }
+    MochiDialog(
+        visible = reportOpen,
+        onDismissRequest = { reportOpen = false },
+        title = "举报帖子",
+        actions = persistentListOf(
+            MochiDialogAction("取消", MochiDialogActionRole.Cancel),
+            MochiDialogAction(
+                label = "提交举报",
+                role = MochiDialogActionRole.Destructive,
+                enabled = reportText.isNotBlank(),
+            ) {
+                val submittedContent = reportText
+                socialState.reportPost(post.id, reportText)
+                reportText = ""
+                reportOpen = false
+                onMessage("已提交举报")
+                if (platformBackend != null && submittedContent.isNotBlank()) {
+                    reportScope.launch {
+                        platformBackend.submitReport(
+                            targetType = "post",
+                            targetId = post.id,
+                            reason = "用户举报",
+                            content = submittedContent,
+                            reporter = profileState.profile.displayName,
+                        )
+                    }
+                }
+            },
+        ),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                text = "请填写举报原因或具体内容，方便后续审核。",
+                style = MochiTheme.textStyles.footnote,
+                color = MochiTheme.colorScheme.onSurfaceVariant,
+            )
+            MochiTextField(
+                value = reportText,
+                onValueChange = { if (it.length <= 300) reportText = it },
+                placeholder = "举报内容",
+                maxLength = 300,
+                singleLine = false,
+                maxLines = 5,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun PostComposerBar(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    attachments: SnapshotStateList<ChatAttachment>,
+    maxLength: Int,
+    onMessage: (String) -> Unit,
+    allowEmpty: Boolean = false,
+    onSend: () -> Unit,
+) {
+    val picker = LocalPlatformResourcePicker.current
+    val recorder = LocalPlatformVoiceRecorder.current
+    var trayExpanded by remember { mutableStateOf(false) }
+    var recording by remember { mutableStateOf(false) }
+    var recordingSeconds by remember { mutableIntStateOf(0) }
+    val sequence = remember { intArrayOf(0) }
+
+    fun addResult(result: ResourcePickResult) {
+        when (result) {
+            is ResourcePickResult.Picked -> {
+                sequence[0] += 1
+                attachments += ChatAttachment(
+                    id = "social-${sequence[0]}",
+                    kind = result.kind,
+                    path = result.path,
+                    displayName = result.displayName,
+                )
+                trayExpanded = false
+            }
+
+            ResourcePickResult.Cancelled -> Unit
+            ResourcePickResult.Failed -> onMessage("资源读取失败，请换一个文件")
+        }
+    }
+
+    fun pick(kind: ResourceKind) {
+        picker.pick(kind, ::addResult)
+    }
+
+    fun toggleVoice() {
+        if (!recorder.isAvailable) {
+            pick(ResourceKind.Voice)
+            return
+        }
+        if (recording) {
+            recorder.stop { result ->
+                recording = false
+                addResult(result)
+            }
+        } else {
+            recorder.start { started ->
+                recording = started
+                if (started) {
+                    trayExpanded = false
+                } else {
+                    onMessage("需要麦克风权限才能录音")
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(recording) {
+        if (recording) {
+            recordingSeconds = 0
+            while (true) {
+                delay(1000)
+                recordingSeconds += 1
+            }
+        }
+    }
+
+    DisposableEffect(recorder) {
+        onDispose { recorder.cancel() }
+    }
+
+    MochiComposerBar(
+        value = value,
+        onValueChange = onValueChange,
+        onSend = onSend,
+        placeholder = if (recording) {
+            val minutes = (recordingSeconds / 60).toString().padStart(2, '0')
+            val seconds = (recordingSeconds % 60).toString().padStart(2, '0')
+            "正在录音 $minutes:$seconds"
+        } else {
+            placeholder
+        },
+        canSend = !recording && (allowEmpty || value.isNotBlank() || attachments.isNotEmpty()),
+        trayExpanded = trayExpanded,
+        onTrayExpandedChange = { trayExpanded = it },
+        attachmentsRow = if (attachments.isNotEmpty()) {
+            {
+                MochiChipGroup {
+                    attachments.forEach { attachment ->
+                        MochiRemovableChip(
+                            label = attachment.displayName,
+                            onRemove = { attachments.remove(attachment) },
+                        )
+                    }
+                }
+            }
+        } else {
+            null
+        },
+        attachmentTray = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    PostResourceChoice(
+                        icon = "image",
+                        label = "图片/GIF",
+                        onClick = { pick(ResourceKind.Image) },
+                    )
+                    PostResourceChoice(
+                        icon = "video",
+                        label = "视频",
+                        onClick = { pick(ResourceKind.Video) },
+                    )
+                    PostResourceChoice(
+                        icon = "mic",
+                        label = if (recording) "停止录音" else "语音",
+                        onClick = ::toggleVoice,
+                    )
+                    PostResourceChoice(
+                        icon = "file",
+                        label = "文件/MD",
+                        onClick = { pick(ResourceKind.File) },
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    listOf("😀", "😂", "❤️", "🔥", "🎉", "👍", "🥹", "✨").forEach { emoji ->
+                        MochiChip(
+                            label = emoji,
+                            selected = false,
+                            onClick = {
+                                if (value.length + emoji.length <= maxLength) {
+                                    onValueChange(value + emoji)
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun PostResourceChoice(
+    icon: String,
+    label: String,
+    onClick: () -> Unit,
+) {
+    MochiButton(
+        onClick = onClick,
+        style = MochiButtonStyle.Tonal,
+    ) {
+        MochiLucideIcon(icon, size = 18.dp)
+        Spacer(Modifier.width(4.dp))
+        Text(label)
+    }
 }
 
 @Composable
@@ -1014,13 +1328,7 @@ internal fun CirclesScreen(
             query = ""
         }
     }
-    var sortMode by rememberSaveable { mutableIntStateOf(0) }
-    val sortedBoards = if (sortMode == 1) {
-        Boards.sortedByDescending { it.updatedAt }
-    } else {
-        Boards
-    }
-    val visibleBoards = sortedBoards.filter {
+    val visibleBoards = Boards.filter {
         query.isBlank() ||
             it.name.contains(query, ignoreCase = true) ||
             it.description.contains(query, ignoreCase = true)
@@ -1060,15 +1368,6 @@ internal fun CirclesScreen(
                 }
             },
         ) {
-            item {
-                MochiSegmentedControl(
-                    selectedIndex = sortMode,
-                    onSelect = { sortMode = it },
-                    items = persistentListOf("默认", "最新"),
-                    modifier = Modifier.fillMaxWidth(),
-                    behavior = MochiSegmentedDefaults.behavior(height = 34.dp),
-                )
-            }
             if (visibleBoards.isEmpty()) {
                 item {
                     MochiEmptyState(
@@ -1183,6 +1482,8 @@ internal fun BoardDetailScreen(
 
     val followed = board.id in state.social.joinedBoards
     val posts = state.social.postsForBoard(board.id, state.profile.profile, state.profile.avatarPath)
+    var sortMode by rememberSaveable { mutableIntStateOf(0) }
+    val orderedPosts = if (sortMode == 1) posts.reversed() else posts
 
     MochiLazyCompactTitleScaffold(
         title = board.name,
@@ -1263,6 +1564,16 @@ internal fun BoardDetailScreen(
             }
         }
 
+        item {
+            MochiSegmentedControl(
+                selectedIndex = sortMode,
+                onSelect = { sortMode = it },
+                items = persistentListOf("默认", "最新"),
+                modifier = Modifier.fillMaxWidth(),
+                behavior = MochiSegmentedDefaults.behavior(height = 34.dp),
+            )
+        }
+
         if (posts.isEmpty()) {
             item {
                 MochiEmptyState(
@@ -1276,13 +1587,13 @@ internal fun BoardDetailScreen(
                 )
             }
         } else {
-            items(posts.size, key = { posts[it].id }) { index ->
+            items(orderedPosts.size, key = { orderedPosts[it].id }) { index ->
                 PostCard(
-                    post = posts[index],
+                    post = orderedPosts[index],
                     socialState = state.social,
                     profileState = state.profile,
                     onOpenProfile = onOpenProfile,
-                    onOpenPost = { onOpenPost(posts[index].id) },
+                    onOpenPost = { onOpenPost(orderedPosts[index].id) },
                     onOpenMedia = onOpenMedia,
                     onMessage = onMessage,
                 )

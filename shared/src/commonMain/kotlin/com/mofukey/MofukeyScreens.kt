@@ -1,6 +1,7 @@
 package com.mofukey
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -88,12 +89,14 @@ internal fun MeScreen(
     onOpenMembership: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenStats: (String) -> Unit,
     onLogout: () -> Unit,
 ) {
     val avatar = rememberProfileImage(profileState.avatarPath)
     val cover = rememberProfileImage(profileState.coverPath)
     val profile = profileState.profile
     var confirmLogout by remember { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
 
     RootPage(title = "我的", contentSpacing = 18.dp) {
         item {
@@ -116,6 +119,7 @@ internal fun MeScreen(
             ProfileStatsCard(
                 dynamicCount = socialState.memory.localPosts.size,
                 followingCount = socialState.memory.followedUsers.size,
+                onOpen = onOpenStats,
             )
         }
         item {
@@ -128,6 +132,22 @@ internal fun MeScreen(
                 color = MochiTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
+        }
+        item {
+            MochiListSection(header = "账号") {
+                MochiListRow(
+                    title = "@${authState.currentHandle.orEmpty()}",
+                    subtitle = buildString {
+                        append("UID ")
+                        append(authState.currentNumericId?.let(::formatNumericUid) ?: "-")
+                        append(" · ")
+                        append(if (authState.isCurrentAdmin) "管理员" else "普通账号")
+                    },
+                    leading = { MochiLucideIcon("id-card") },
+                    chevron = true,
+                    onClick = onOpenSettings,
+                )
+            }
         }
         item {
             MochiListSection(header = "会员与装扮") {
@@ -156,6 +176,19 @@ internal fun MeScreen(
         }
         item {
             MochiListSection(header = "应用") {
+                if (authState.isCurrentAdmin) {
+                    MochiListRow(
+                        title = "管理后台",
+                        subtitle = "$MofukeyBackendDomain/admin",
+                        leading = { MochiLucideIcon("shield") },
+                        chevron = true,
+                        onClick = {
+                            runCatching {
+                                uriHandler.openUri("https://$MofukeyBackendDomain/admin/")
+                            }
+                        },
+                    )
+                }
                 MochiListRow(
                     title = "设置",
                     subtitle = "编辑资料、账号与审核",
@@ -305,6 +338,7 @@ private fun ProfileSummary(
 private fun ProfileStatsCard(
     dynamicCount: Int,
     followingCount: Int,
+    onOpen: (String) -> Unit,
 ) {
     MochiListCard(
         showDividers = false,
@@ -316,17 +350,20 @@ private fun ProfileStatsCard(
                 .padding(vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ProfileStat(label = "动态", value = dynamicCount)
-            ProfileStat(label = "关注", value = followingCount)
-            ProfileStat(label = "粉丝", value = 128)
+            ProfileStat(label = "动态", value = dynamicCount, onClick = { onOpen("posts") })
+            ProfileStat(label = "关注", value = followingCount, onClick = { onOpen("following") })
+            ProfileStat(label = "粉丝", value = 128, onClick = { onOpen("followers") })
         }
     }
 }
 
 @Composable
-private fun RowScope.ProfileStat(label: String, value: Int) {
+private fun RowScope.ProfileStat(label: String, value: Int, onClick: () -> Unit) {
     Column(
-        modifier = Modifier.weight(1f),
+        modifier = Modifier
+            .weight(1f)
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -367,6 +404,106 @@ internal fun DefaultCoverArt() {
 }
 
 @Composable
+internal fun MyStatsScreen(
+    kind: String,
+    profileState: MofukeyProfileState,
+    socialState: MofukeySocialState,
+    onOpenUser: (String) -> Unit,
+    onOpenPost: (String) -> Unit,
+) {
+    val title = when (kind) {
+        "posts" -> "我的动态"
+        "following" -> "我的关注"
+        "followers" -> "我的粉丝"
+        else -> "我的"
+    }
+    val localPosts = socialState.memory.localPosts
+    val followedIds = socialState.memory.followedUsers
+    val followingUsers = SampleUsers.filter { it.id in followedIds }
+    val followerUsers = SampleUsers
+
+    MochiLazyCompactTitleScaffold(
+        title = title,
+        navigationIcon = { MochiBackButton() },
+        contentSpacing = 16.dp,
+    ) {
+        when (kind) {
+            "posts" -> {
+                if (localPosts.isEmpty()) {
+                    item {
+                        MochiEmptyState(
+                            title = "还没有动态",
+                            message = "发布第一条动态后会出现在这里。",
+                        )
+                    }
+                } else {
+                    item {
+                        MochiListSection(header = "共 ${localPosts.size} 条动态") {
+                            localPosts.forEach { post ->
+                                MochiListRow(
+                                    title = Boards.firstOrNull { it.id == post.boardId }?.name ?: "动态",
+                                    subtitle = post.text.replace("\n", " ").take(72),
+                                    value = post.timeLabel,
+                                    leading = { MochiLucideIcon("message-square") },
+                                    chevron = true,
+                                    onClick = { onOpenPost(post.id) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            "following" -> {
+                item {
+                    MochiListSection(
+                        header = "关注 ${followingUsers.size} 人",
+                        footer = "这里使用本机演示账号数据，关注关系会随本机操作持久化。",
+                    ) {
+                        if (followingUsers.isEmpty()) {
+                            MochiListRow(
+                                title = "还没有关注",
+                                subtitle = "到用户主页点击关注。",
+                                leading = { MochiLucideIcon("user-round") },
+                            )
+                        } else {
+                            followingUsers.forEach { user ->
+                                MochiListRow(
+                                    title = user.name,
+                                    subtitle = "@${user.handle.ifBlank { user.id }}",
+                                    leading = { SocialAvatar(user = user, size = 40.dp) },
+                                    chevron = true,
+                                    onClick = { onOpenUser(user.id) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            "followers" -> {
+                item {
+                    MochiListSection(
+                        header = "粉丝 128 人",
+                        footer = "当前展示本地演示粉丝，后续接入后台后使用真实关注关系。",
+                    ) {
+                        followerUsers.forEach { user ->
+                            MochiListRow(
+                                title = user.name,
+                                subtitle = "@${user.handle.ifBlank { user.id }}",
+                                leading = { SocialAvatar(user = user, size = 40.dp) },
+                                chevron = true,
+                                onClick = { onOpenUser(user.id) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 internal fun SettingsScreen(
     profileState: MofukeyProfileState,
     auth: MofukeyAuthState,
@@ -381,6 +518,9 @@ internal fun SettingsScreen(
     var handleDialogOpen by remember { mutableStateOf(false) }
     var handleDraft by remember { mutableStateOf("") }
     var handleError by remember { mutableStateOf<String?>(null) }
+    var emailDialogOpen by remember { mutableStateOf(false) }
+    var emailDraft by remember { mutableStateOf("") }
+    var emailError by remember { mutableStateOf<String?>(null) }
 
     MochiLazyCompactTitleScaffold(
         title = "设置",
@@ -415,8 +555,20 @@ internal fun SettingsScreen(
                     value = if (auth.isCurrentAdmin) "管理员" else "普通用户",
                 )
                 MochiListRow(
+                    title = "登录邮箱",
+                    value = auth.currentEmail ?: "未绑定",
+                    subtitle = "绑定后可使用邮箱登录",
+                    leading = { MochiLucideIcon("mail") },
+                    chevron = true,
+                    onClick = {
+                        emailDraft = auth.currentEmail.orEmpty()
+                        emailError = null
+                        emailDialogOpen = true
+                    },
+                )
+                MochiListRow(
                     title = "修改用户名",
-                    subtitle = "5–15 位字母、数字和下划线",
+                    subtitle = "5–15 位字母、数字和下划线；大小写会保留，唯一性不区分大小写",
                     leading = { MochiLucideIcon("at-sign") },
                     chevron = true,
                     onClick = {
@@ -526,6 +678,51 @@ internal fun SettingsScreen(
                 style = MochiButtonStyle.Filled,
             ) {
                 Text("保存用户名")
+            }
+        }
+    }
+    MochiDialog(
+        visible = emailDialogOpen,
+        onDismissRequest = { emailDialogOpen = false },
+        title = "登录邮箱",
+        actions = persistentListOf(
+            MochiDialogAction("关闭", MochiDialogActionRole.Cancel),
+        ),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            MochiTextField(
+                value = emailDraft,
+                onValueChange = {
+                    if (it.length <= 100) emailDraft = it
+                    emailError = null
+                },
+                placeholder = "name@example.com（留空可解绑）",
+                maxLength = 100,
+                singleLine = true,
+                leading = { MochiLucideIcon("mail", size = 18.dp) },
+            )
+            emailError?.let {
+                Text(
+                    text = it,
+                    style = MochiTheme.textStyles.footnote,
+                    color = MochiTheme.colorScheme.error,
+                )
+            }
+            MochiButton(
+                onClick = {
+                    val result = auth.updateEmail(emailDraft)
+                    if (result.success) {
+                        emailDialogOpen = false
+                        emailError = null
+                        onMessage(result.message)
+                    } else {
+                        emailError = result.message
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                style = MochiButtonStyle.Filled,
+            ) {
+                Text("保存邮箱")
             }
         }
     }
@@ -1211,31 +1408,6 @@ internal fun AboutScreen(updateState: MofukeyUpdateState) {
             }
         }
         item {
-            MochiListSection(header = "贡献者") {
-                MochiListRow(
-                    title = "feice11 / 稽品飞车",
-                    subtitle = "Mochi Compose 作者与设计系统",
-                    leading = { MochiLucideIcon("palette") },
-                    chevron = true,
-                    onClick = { open("https://github.com/feice11") },
-                )
-                MochiListRow(
-                    title = "Mochi Compose Contributors",
-                    subtitle = "组件、文档、示例与社区维护",
-                    leading = { MochiLucideIcon("users") },
-                    chevron = true,
-                    onClick = { open("https://github.com/feice11/mochi-compose/graphs/contributors") },
-                )
-                MochiListRow(
-                    title = "Lucide Contributors",
-                    subtitle = "开源矢量图标",
-                    leading = { MochiLucideIcon("sparkles") },
-                    chevron = true,
-                    onClick = { open("https://github.com/lucide-icons/lucide/graphs/contributors") },
-                )
-            }
-        }
-        item {
             MochiListSection(
                 header = "更新",
                 footer = "正式版为补丁号为 0 的版本；预览版包含预发布版本。",
@@ -1285,6 +1457,9 @@ internal fun AboutScreen(updateState: MofukeyUpdateState) {
                     onClick = { open("https://github.com/feice11/mochi-compose") },
                 )
             }
+        }
+        item {
+            ContributorTanghuluCard()
         }
         item {
             MochiListSection(header = "鸣谢") {

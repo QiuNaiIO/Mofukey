@@ -1,0 +1,13 @@
+services:
+  circle:
+    build: .
+    container_name: mofukey-circle
+    restart: unless-stopped
+    environment:
+      PORT: "3000"
+      DATA_FILE: /data/data.json
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?请先设置 ADMIN_TOKEN}
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./data.json:/data/data.json

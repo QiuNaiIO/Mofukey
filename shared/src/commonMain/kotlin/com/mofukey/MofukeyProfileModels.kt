@@ -71,6 +71,8 @@ data class AuthAccount(
     /** 旧版本保留字段，仅为读取历史数据。 */
     val accountId: String = "",
     val displayName: String = "",
+    /** 邮箱登录用地址，仅保存小写值。 */
+    val email: String = "",
     val numericId: Long = 0L,
     /** 对外展示的 @用户名，和登录名分开以兼容历史账号。 */
     val handle: String = "",
@@ -113,6 +115,7 @@ data class LocalComment(
     val id: String,
     val authorName: String,
     val text: String,
+    val attachments: List<ChatAttachment> = emptyList(),
     val timeLabel: String = "刚刚",
     val likes: Int = 0,
 )
@@ -173,10 +176,13 @@ data class SocialMemory(
     val likedPosts: Set<String> = emptySet(),
     val repostedPosts: Set<String> = emptySet(),
     val repostComments: Map<String, String> = emptyMap(),
+    val repostAttachments: Map<String, List<ChatAttachment>> = emptyMap(),
     val favoritedPosts: Set<String> = emptySet(),
     val userRemarks: Map<String, String> = emptyMap(),
     val reportedUsers: Set<String> = emptySet(),
     val reportedPosts: Set<String> = emptySet(),
+    val userReportReasons: Map<String, String> = emptyMap(),
+    val postReportReasons: Map<String, String> = emptyMap(),
     val draftText: String = "",
     val draftBoardId: String? = null,
     val chatMessages: Map<String, List<ChatMessage>> = emptyMap(),

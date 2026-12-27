@@ -35,6 +35,8 @@ class MainActivity : ComponentActivity() {
             val appInfo = remember { AndroidAppInfo(context) }
             val updateClient = remember { AndroidUpdateClient() }
             val videoPlayer = remember { AndroidVideoPlayer() }
+            val share = remember { AndroidShare(applicationContext) }
+            val backend = remember { AndroidBackend() }
             CompositionLocalProvider(
                 LocalKeyValueStore provides store,
                 LocalPlatformImages provides images,
@@ -46,6 +48,8 @@ class MainActivity : ComponentActivity() {
                 LocalPlatformAppInfo provides appInfo,
                 LocalPlatformUpdateClient provides updateClient,
                 LocalPlatformVideoPlayer provides videoPlayer,
+                LocalPlatformShare provides share,
+                LocalPlatformBackend provides backend,
                 LocalAppReopenCounter provides reopenCounter.intValue,
             ) {
                 MofukeyApp()

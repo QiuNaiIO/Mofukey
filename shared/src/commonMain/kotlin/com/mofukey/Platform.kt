@@ -46,7 +46,23 @@ interface PlatformResourcePicker {
 
 interface PlatformVoiceRecorder {
     val isAvailable: Boolean
-    fun record(onResult: (ResourcePickResult) -> Unit)
+    fun start(onStarted: (Boolean) -> Unit)
+    fun stop(onResult: (ResourcePickResult) -> Unit)
+    fun cancel()
+}
+
+interface PlatformShare {
+    fun shareText(title: String, text: String, onResult: (Boolean) -> Unit)
+}
+
+interface PlatformBackend {
+    suspend fun submitReport(
+        targetType: String,
+        targetId: String,
+        reason: String,
+        content: String,
+        reporter: String,
+    ): Boolean
 }
 
 interface PlatformImages {
@@ -133,6 +149,8 @@ val LocalPlatformUpdateClient = staticCompositionLocalOf<PlatformUpdateClient> {
 }
 
 val LocalPlatformVideoPlayer = compositionLocalOf<PlatformVideoPlayer?> { null }
+val LocalPlatformShare = compositionLocalOf<PlatformShare?> { null }
+val LocalPlatformBackend = compositionLocalOf<PlatformBackend?> { null }
 
 /** 每次应用从后台回到前台或系统恢复页面时递增；0 表示首次启动。 */
 val LocalAppReopenCounter = compositionLocalOf { 0 }

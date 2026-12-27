@@ -14,6 +14,8 @@ data class AuthResult(
     val message: String = "",
 )
 
+private val EmailPattern = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+
 @Stable
 class MofukeyAuthState(
     private val store: KeyValueStore,
@@ -35,6 +37,9 @@ class MofukeyAuthState(
 
     val currentNumericId: Long?
         get() = currentAccount()?.numericId
+
+    val currentEmail: String?
+        get() = currentAccount()?.email?.takeIf { it.isNotBlank() }
 
     val isCurrentAdmin: Boolean
         get() = currentAccount()?.isAdmin == true
@@ -76,8 +81,7 @@ class MofukeyAuthState(
                 val displayName = account.displayName.trim()
                     .ifBlank { if (normalizedUsername == DemoUsername) "秋奈" else normalizedUsername }
                     .take(50)
-                val desiredHandle = account.handle.trim().lowercase()
-                    .ifBlank { normalizedUsername }
+                val desiredHandle = account.handle.trim().ifBlank { account.username.trim() }
                 val handle = availableHandle(
                     candidate = desiredHandle,
                     uid = uid,
@@ -85,7 +89,7 @@ class MofukeyAuthState(
                     allowReserved = admin,
                     reservedByOthers = allUsernames - normalize(account.username),
                 )
-                usedHandles += handle
+                usedHandles += handle.lowercase()
                 account.copy(
                     username = normalizedUsername,
                     displayName = displayName,
@@ -114,11 +118,13 @@ class MofukeyAuthState(
 
     fun login(username: String, password: String): AuthResult {
         val key = normalize(username)
-        if (key.isEmpty() || password.isEmpty()) return AuthResult(false, "请输入用户名和密码")
+        if (key.isEmpty() || password.isEmpty()) return AuthResult(false, "请输入用户名或邮箱和密码")
         val account = memory.accounts.firstOrNull {
-            normalize(it.username) == key || normalize(it.handle) == key
+            normalize(it.username) == key ||
+                normalize(it.handle) == key ||
+                (it.email.isNotBlank() && normalize(it.email) == key)
         }
-            ?: return AuthResult(false, "用户名不存在，请先注册")
+            ?: return AuthResult(false, "用户名或邮箱不存在，请先注册")
         if (account.disabled) return AuthResult(false, "账号已被停用，请联系管理员")
         if (account.passwordHash != hash(account.username, password)) {
             return AuthResult(false, "用户名或密码不正确")
@@ -133,11 +139,19 @@ class MofukeyAuthState(
         username: String,
         password: String,
         confirmPassword: String,
+        email: String = "",
     ): AuthResult {
         handleError(username, allowReserved = false)?.let { return AuthResult(false, it) }
         val key = username.lowercase()
         if (password.length < 6) return AuthResult(false, "密码至少需要 6 位")
         if (password != confirmPassword) return AuthResult(false, "两次输入的密码不一致")
+        val emailKey = normalize(email)
+        if (emailKey.isNotBlank() && !EmailPattern.matches(emailKey)) {
+            return AuthResult(false, "邮箱格式不正确")
+        }
+        if (emailKey.isNotBlank() && memory.accounts.any { normalize(it.email) == emailKey }) {
+            return AuthResult(false, "这个邮箱已经被使用")
+        }
         if (memory.accounts.any {
                 normalize(it.username) == key || normalize(it.handle) == key
             }
@@ -152,8 +166,9 @@ class MofukeyAuthState(
             passwordHash = hash(key, password),
             accountId = key,
             displayName = nickname.ifBlank { key },
+            email = emailKey,
             numericId = (memory.accounts.maxOfOrNull { it.numericId } ?: 0L) + 1L,
-            handle = key,
+            handle = username,
         )
         memory = memory.copy(accounts = memory.accounts + account, session = key)
         store.writeAuthMemory(memory)
@@ -175,6 +190,27 @@ class MofukeyAuthState(
         return AuthResult(true, "密码已更新")
     }
 
+    fun updateEmail(email: String): AuthResult {
+        val account = currentAccount() ?: return AuthResult(false, "请先登录")
+        val key = normalize(email)
+        if (key.isNotBlank()) {
+            if (!EmailPattern.matches(key)) return AuthResult(false, "邮箱格式不正确")
+            if (memory.accounts.any {
+                    it.username != account.username && normalize(it.email) == key
+                }
+            ) {
+                return AuthResult(false, "这个邮箱已经被使用")
+            }
+        }
+        memory = memory.copy(
+            accounts = memory.accounts.map {
+                if (it.username == account.username) it.copy(email = key) else it
+            },
+        )
+        store.writeAuthMemory(memory)
+        return AuthResult(true, if (key.isBlank()) "已解绑邮箱" else "邮箱已更新")
+    }
+
     fun updateDisplayName(displayName: String): AuthResult {
         val account = currentAccount() ?: return AuthResult(false, "请先登录")
         val nickname = displayName.trim().ifBlank { account.handle.ifBlank { account.username } }
@@ -193,8 +229,9 @@ class MofukeyAuthState(
         handleError(newHandle, allowReserved = account.isAdmin)?.let {
             return AuthResult(false, it)
         }
-        val key = newHandle.lowercase()
-        if (key == account.handle) return AuthResult(true, "用户名没有变化")
+        val displayHandle = newHandle
+        val key = displayHandle.lowercase()
+        if (displayHandle == account.handle) return AuthResult(true, "用户名没有变化")
         if (memory.accounts.any {
                 it.username != account.username &&
                     (normalize(it.handle) == key || normalize(it.username) == key)
@@ -204,7 +241,7 @@ class MofukeyAuthState(
         }
         memory = memory.copy(
             accounts = memory.accounts.map {
-                if (it.username == account.username) it.copy(handle = key) else it
+                if (it.username == account.username) it.copy(handle = displayHandle) else it
             },
         )
         store.writeAuthMemory(memory)
@@ -278,13 +315,14 @@ class MofukeyAuthState(
         allowReserved: Boolean,
         reservedByOthers: Set<String> = emptySet(),
     ): String {
-        val normalized = candidate.trim().lowercase()
-        if (normalized.isNotEmpty() &&
+        val display = candidate.trim()
+        val normalized = display.lowercase()
+        if (display.isNotEmpty() &&
             normalized !in used &&
             normalized !in reservedByOthers &&
-            handleError(normalized, allowReserved) == null
+            handleError(display, allowReserved) == null
         ) {
-            return normalized
+            return display
         }
         val base = "user_${uid.toString().padStart(5, '0')}"
         if (base !in used && base !in reservedByOthers) return base
@@ -428,14 +466,20 @@ class MofukeySocialState(private val store: KeyValueStore) {
 
     fun commentsFor(postId: String): List<LocalComment> = memory.comments[postId].orEmpty()
 
-    fun addComment(postId: String, authorName: String, text: String) {
+    fun addComment(
+        postId: String,
+        authorName: String,
+        text: String,
+        attachments: List<ChatAttachment> = emptyList(),
+    ) {
         val content = text.trim()
-        if (content.isEmpty()) return
+        if (content.isEmpty() && attachments.isEmpty()) return
         val existing = memory.comments[postId].orEmpty()
         val comment = LocalComment(
             id = "$postId-${existing.size + 1}",
             authorName = authorName,
             text = content,
+            attachments = attachments,
         )
         memory = memory.copy(
             comments = memory.comments + (postId to existing + comment),
@@ -474,7 +518,14 @@ class MofukeySocialState(private val store: KeyValueStore) {
 
     fun repostComment(postId: String): String = memory.repostComments[postId].orEmpty()
 
-    fun repost(postId: String, comment: String) {
+    fun repostAttachments(postId: String): List<ChatAttachment> =
+        memory.repostAttachments[postId].orEmpty()
+
+    fun repost(
+        postId: String,
+        comment: String,
+        attachments: List<ChatAttachment> = emptyList(),
+    ) {
         val already = postId in memory.repostedPosts
         val note = comment.trim()
         memory = memory.copy(
@@ -483,6 +534,11 @@ class MofukeySocialState(private val store: KeyValueStore) {
                 memory.repostComments - postId
             } else {
                 memory.repostComments + (postId to note)
+            },
+            repostAttachments = if (attachments.isEmpty()) {
+                memory.repostAttachments - postId
+            } else {
+                memory.repostAttachments + (postId to attachments)
             },
             experience = memory.experience + if (already) 0 else 2,
         )
@@ -493,6 +549,7 @@ class MofukeySocialState(private val store: KeyValueStore) {
         memory = memory.copy(
             repostedPosts = memory.repostedPosts - postId,
             repostComments = memory.repostComments - postId,
+            repostAttachments = memory.repostAttachments - postId,
         )
         persist()
     }
@@ -545,13 +602,29 @@ class MofukeySocialState(private val store: KeyValueStore) {
         persist()
     }
 
-    fun reportUser(userId: String) {
-        memory = memory.copy(reportedUsers = memory.reportedUsers + userId)
+    fun reportUser(userId: String, reason: String = "") {
+        val text = reason.trim().take(300)
+        memory = memory.copy(
+            reportedUsers = memory.reportedUsers + userId,
+            userReportReasons = if (text.isBlank()) {
+                memory.userReportReasons
+            } else {
+                memory.userReportReasons + (userId to text)
+            },
+        )
         persist()
     }
 
-    fun reportPost(postId: String) {
-        memory = memory.copy(reportedPosts = memory.reportedPosts + postId)
+    fun reportPost(postId: String, reason: String = "") {
+        val text = reason.trim().take(300)
+        memory = memory.copy(
+            reportedPosts = memory.reportedPosts + postId,
+            postReportReasons = if (text.isBlank()) {
+                memory.postReportReasons
+            } else {
+                memory.postReportReasons + (postId to text)
+            },
+        )
         persist()
     }
 

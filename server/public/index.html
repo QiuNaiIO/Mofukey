@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mofukey Circle 后台</title>
+    <script src="/assets/chart.umd.min.js"></script>
+    <style>
+      :root {
+        --bg: #f4f8f5;
+        --panel: #ffffff;
+        --ink: #17332b;
+        --muted: #698078;
+        --line: #e2ece6;
+        --accent: #0d8064;
+        --accent-2: #5aa7d8;
+        --danger: #c94c4c;
+        --radius: 18px;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: linear-gradient(135deg, #f1f8f4, #edf4f9);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+      }
+      button, input, select { font: inherit; }
+      .hidden { display: none !important; }
+      .login {
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+      }
+      .login-card {
+        width: min(420px, 100%);
+        padding: 30px;
+        border: 1px solid rgba(13, 128, 100, 0.12);
+        border-radius: 28px;
+        background: rgba(255, 255, 255, 0.86);
+        box-shadow: 0 24px 70px rgba(33, 74, 58, 0.12);
+        backdrop-filter: blur(18px);
+      }
+      .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+      .brand-mark {
+        width: 44px; height: 44px; border-radius: 14px;
+        display: grid; place-items: center; color: white;
+        background: linear-gradient(145deg, #0d8064, #57a88e);
+        font-weight: 800;
+      }
+      h1, h2, h3 { margin: 0; }
+      .muted { color: var(--muted); }
+      .field { display: grid; gap: 7px; margin-top: 16px; }
+      .field input {
+        width: 100%; padding: 12px 14px; border-radius: 12px;
+        border: 1px solid var(--line); background: #fff; outline: none;
+      }
+      .field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(13,128,100,.1); }
+      .btn {
+        border: 0; border-radius: 12px; padding: 10px 14px; cursor: pointer;
+        background: var(--accent); color: #fff; font-weight: 650;
+      }
+      .btn:hover { filter: brightness(.96); }
+      .btn.secondary { background: #e8f1ed; color: var(--ink); }
+      .btn.danger { background: #fbecec; color: var(--danger); }
+      .btn.small { padding: 7px 10px; font-size: 12px; border-radius: 9px; }
+      .error { color: var(--danger); min-height: 20px; margin-top: 10px; font-size: 13px; }
+      .shell { max-width: 1280px; margin: 0 auto; padding: 26px 22px 60px; }
+      .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+      .topbar .actions { display: flex; align-items: center; gap: 10px; }
+      .grid-cards { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px; }
+      .metric, .panel {
+        background: var(--panel); border: 1px solid var(--line);
+        border-radius: var(--radius); box-shadow: 0 10px 30px rgba(34, 70, 56, 0.05);
+      }
+      .metric { padding: 18px; }
+      .metric .value { font-size: 32px; font-weight: 780; margin-top: 8px; }
+      .metric .label { color: var(--muted); font-size: 13px; }
+      .charts { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 14px; margin-top: 14px; }
+      .panel { padding: 18px; }
+      .panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+      .chart-wrap { height: 260px; position: relative; }
+      .tabs { display: flex; gap: 8px; margin: 22px 0 12px; flex-wrap: wrap; }
+      .tab {
+        border: 1px solid var(--line); background: #fff; color: var(--muted);
+        border-radius: 999px; padding: 8px 15px; cursor: pointer;
+      }
+      .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+      .panel-body { overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; font-size: 13px; }
+      th { text-align: left; color: var(--muted); font-weight: 600; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+      td { padding: 12px 8px; border-bottom: 1px solid #eef4f0; vertical-align: middle; }
+      .tag { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 12px; background: #edf5f1; color: var(--accent); white-space: nowrap; }
+      .tag.warn { background: #fff4e5; color: #a86a14; }
+      .tag.danger { background: #fbecec; color: var(--danger); }
+      .tag.muted { background: #f0f3f2; color: var(--muted); }
+      select, .carousel-input {
+        border: 1px solid var(--line); background: #fff; border-radius: 9px; padding: 7px 9px; color: var(--ink);
+      }
+      .carousel-list { display: grid; gap: 12px; }
+      .carousel-item {
+        display: grid; grid-template-columns: 150px minmax(0,1fr) auto; gap: 14px; align-items: center;
+        padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: #fbfdfc;
+      }
+      .carousel-item img { width: 150px; height: 82px; object-fit: cover; border-radius: 11px; background: #e8efeb; }
+      .carousel-fields { display: grid; grid-template-columns: 1.1fr 1fr; gap: 8px; }
+      .carousel-fields input { width: 100%; }
+      .carousel-fields .wide { grid-column: 1 / -1; }
+      .carousel-tools { display: grid; gap: 6px; }
+      .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+      .toast {
+        position: fixed; right: 22px; bottom: 22px; z-index: 20;
+        background: #17332b; color: #fff; padding: 11px 16px; border-radius: 12px;
+        opacity: 0; transform: translateY(8px); transition: .2s; pointer-events: none;
+      }
+      .toast.show { opacity: 1; transform: translateY(0); }
+      @media (max-width: 960px) {
+        .grid-cards { grid-template-columns: repeat(2, 1fr); }
+        .charts { grid-template-columns: 1fr; }
+      }
+      @media (max-width: 620px) {
+        .shell { padding: 18px 14px 50px; }
+        .grid-cards { grid-template-columns: 1fr 1fr; }
+        .carousel-item { grid-template-columns: 1fr; }
+        .carousel-item img { width: 100%; height: 150px; }
+        .carousel-fields { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="login" class="login">
+      <form id="loginForm" class="login-card">
+        <div class="brand">
+          <div class="brand-mark">M</div>
+          <div>
+            <h1>Mofukey Circle</h1>
+            <div class="muted">内容与社区管理后台</div>
+          </div>
+        </div>
+        <div class="muted">输入服务器环境变量 <code>ADMIN_TOKEN</code> 配置的管理令牌。</div>
+        <label class="field">
+          <span>管理员令牌</span>
+          <input id="loginToken" type="password" autocomplete="current-password" placeholder="ADMIN_TOKEN" />
+        </label>
+        <div id="loginError" class="error"></div>
+        <button class="btn" style="width:100%; margin-top:6px" type="submit">进入后台</button>
+      </form>
+    </div>
+
+    <div id="app" class="hidden">
+      <div class="shell">
+        <div class="topbar">
+          <div>
+            <h1>Circle Admin</h1>
+            <div class="muted">circle.mofukey.top · 数据与内容运营</div>
+          </div>
+          <div class="actions">
+            <button class="btn secondary" id="refreshButton">刷新</button>
+            <button class="btn secondary" id="logoutButton">退出</button>
+          </div>
+        </div>
+
+        <div id="statCards" class="grid-cards"></div>
+        <div class="charts">
+          <div class="panel">
+            <div class="panel-head">
+              <h3>近 7 天活跃</h3>
+              <span class="muted" id="generatedAt"></span>
+            </div>
+            <div class="chart-wrap"><canvas id="growthChart"></canvas></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h3>用户角色</h3></div>
+            <div class="chart-wrap"><canvas id="roleChart"></canvas></div>
+          </div>
+        </div>
+
+        <div class="tabs">
+          <button class="tab active" data-tab="users">用户管理</button>
+          <button class="tab" data-tab="posts">帖子管理</button>
+          <button class="tab" data-tab="reports">举报审核</button>
+          <button class="tab" data-tab="carousel">轮播控制</button>
+        </div>
+
+        <div class="panel">
+          <div id="panel-users" class="tab-panel">
+            <div class="panel-head"><h3>用户</h3><span class="muted" id="userCount"></span></div>
+            <div class="panel-body" id="usersBody"></div>
+          </div>
+          <div id="panel-posts" class="tab-panel hidden">
+            <div class="panel-head"><h3>帖子</h3><span class="muted" id="postCount"></span></div>
+            <div class="panel-body" id="postsBody"></div>
+          </div>
+          <div id="panel-reports" class="tab-panel hidden">
+            <div class="panel-head"><h3>举报</h3><span class="muted" id="reportCount"></span></div>
+            <div class="panel-body" id="reportsBody"></div>
+          </div>
+          <div id="panel-carousel" class="tab-panel hidden">
+            <div class="panel-head">
+              <h3>首页轮播图</h3>
+              <div class="toolbar">
+                <button class="btn small secondary" id="addCarousel">添加一项</button>
+                <button class="btn small" id="saveCarousel">保存轮播</button>
+              </div>
+            </div>
+            <div id="carouselList" class="carousel-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+    <script>
+      const state = {
+        token: localStorage.getItem("mofukey_admin_token") || "",
+        stats: null, users: [], posts: [], reports: [], carousel: [],
+        growthChart: null, roleChart: null
+      };
+
+      const $ = (id) => document.getElementById(id);
+      const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[char]));
+      const dateText = (value) => value ? new Date(value).toLocaleString("zh-CN", { hour12: false }) : "-";
+      let toastTimer = null;
+
+      function toast(message) {
+        const node = $("toast");
+        node.textContent = message;
+        node.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => node.classList.remove("show"), 2400);
+      }
+
+      async function api(path, options = {}) {
+        const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+        if (state.token) headers.Authorization = `Bearer ${state.token}`;
+        const response = await fetch(path, { ...options, headers });
+        const data = await response.json().catch(() => ({}));
+        if (response.status === 401) {
+          logout();
+          throw new Error("登录已过期");
+        }
+        if (!response.ok) throw new Error(data.error || "请求失败");
+        return data;
+      }
+
+      function showLogin() {
+        $("login").classList.remove("hidden");
+        $("app").classList.add("hidden");
+      }
+
+      function showApp() {
+        $("login").classList.add("hidden");
+        $("app").classList.remove("hidden");
+      }
+
+      function logout() {
+        state.token = "";
+        localStorage.removeItem("mofukey_admin_token");
+        showLogin();
+      }
+
+      async function loadAll() {
+        try {
+          const [stats, users, posts, reports, carousel] = await Promise.all([
+            api("/api/admin/stats"),
+            api("/api/admin/users"),
+            api("/api/admin/posts"),
+            api("/api/admin/reports"),
+            api("/api/admin/carousel")
+          ]);
+          state.stats = stats;
+          state.users = users.items || [];
+          state.posts = posts.items || [];
+          state.reports = reports.items || [];
+          state.carousel = carousel.items || [];
+          renderAll();
+        } catch (error) {
+          toast(error.message);
+        }
+      }
+
+      function renderAll() {
+        renderStats();
+        renderUsers();
+        renderPosts();
+        renderReports();
+        renderCarousel();
+      }
+
+      function renderStats() {
+        const stats = state.stats;
+        if (!stats) return;
+        const cards = [
+          ["用户总数", stats.counts.users, `停用 ${stats.counts.disabledUsers}`],
+          ["帖子总数", stats.counts.posts, `隐藏 ${stats.counts.hiddenPosts} · 精选 ${stats.content.featured}`],
+          ["待审举报", stats.counts.pendingReports, `全部 ${stats.counts.reports}`],
+          ["启用轮播", stats.counts.carousel, "首页展示中"]
+        ];
+        $("statCards").innerHTML = cards.map(([label, value, caption]) => `
+          <div class="metric">
+            <div class="label">${esc(label)}</div>
+            <div class="value">${esc(value)}</div>
+            <div class="muted">${esc(caption)}</div>
+          </div>
+        `).join("");
+        $("generatedAt").textContent = `更新于 ${dateText(stats.generatedAt)}`;
+        drawCharts(stats);
+      }
+
+      function drawCharts(stats) {
+        if (!window.Chart) return;
+        if (state.growthChart) state.growthChart.destroy();
+        if (state.roleChart) state.roleChart.destroy();
+        state.growthChart = new Chart($("growthChart"), {
+          type: "line",
+          data: {
+            labels: stats.series.map((item) => item.date.slice(5)),
+            datasets: [
+              { label: "新增用户", data: stats.series.map((item) => item.users), borderColor: "#0d8064", backgroundColor: "rgba(13,128,100,.12)", fill: true, tension: .35 },
+              { label: "新增帖子", data: stats.series.map((item) => item.posts), borderColor: "#5aa7d8", backgroundColor: "rgba(90,167,216,.1)", fill: true, tension: .35 },
+              { label: "举报", data: stats.series.map((item) => item.reports), borderColor: "#e7a04a", backgroundColor: "rgba(231,160,74,.1)", fill: false, tension: .35 }
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { position: "bottom" } },
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false } } }
+          }
+        });
+        state.roleChart = new Chart($("roleChart"), {
+          type: "doughnut",
+          data: {
+            labels: ["管理员", "创作者", "普通用户"],
+            datasets: [{
+              data: [stats.roles.admin, stats.roles.creator, stats.roles.user],
+              backgroundColor: ["#0d8064", "#5aa7d8", "#e7a04a"],
+              borderWidth: 0
+            }]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            cutout: "64%",
+            plugins: { legend: { position: "bottom" } }
+          }
+        });
+      }
+
+      function renderUsers() {
+        $("userCount").textContent = `${state.users.length} 个账号`;
+        $("usersBody").innerHTML = `
+          <table>
+            <thead><tr><th>用户</th><th>@用户名</th><th>角色</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead>
+            <tbody>
+              ${state.users.map((user) => `
+                <tr>
+                  <td><strong>${esc(user.name)}</strong></td>
+                  <td>@${esc(user.handle)}</td>
+                  <td>
+                    <select onchange="updateUserRole('${esc(user.id)}', this.value)">
+                      ${["user", "creator", "admin"].map((role) => `<option value="${role}" ${user.role === role ? "selected" : ""}>${role}</option>`).join("")}
+                    </select>
+                  </td>
+                  <td><span class="tag ${user.disabled ? "danger" : ""}">${user.disabled ? "已停用" : "正常"}</span></td>
+                  <td>${dateText(user.createdAt)}</td>
+                  <td><button class="btn small ${user.disabled ? "secondary" : "danger"}" onclick="toggleUser('${esc(user.id)}', ${!user.disabled})">${user.disabled ? "恢复" : "停用"}</button></td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>`;
+      }
+
+      async function updateUserRole(id, role) {
+        try {
+          await api(`/api/admin/users/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ role }) });
+          toast("角色已更新");
+          await loadAll();
+        } catch (error) { toast(error.message); }
+      }
+
+      async function toggleUser(id, disabled) {
+        try {
+          await api(`/api/admin/users/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ disabled }) });
+          toast(disabled ? "账号已停用" : "账号已恢复");
+          await loadAll();
+        } catch (error) { toast(error.message); }
+      }
+
+      function renderPosts() {
+        $("postCount").textContent = `${state.posts.length} 条帖子`;
+        $("postsBody").innerHTML = `
+          <table>
+            <thead><tr><th>帖子</th><th>作者</th><th>数据</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead>
+            <tbody>
+              ${state.posts.map((post) => {
+                const author = state.users.find((user) => user.id === post.authorId);
+                return `<tr>
+                  <td><strong>${esc(post.title)}</strong><div class="muted">#${esc(post.id)}</div></td>
+                  <td>${esc(author ? author.name : post.authorId)}</td>
+                  <td>${esc(post.views || 0)} 浏览 · ${esc(post.likes || 0)} 赞</td>
+                  <td>
+                    <span class="tag ${post.featured ? "" : "muted"}">${post.featured ? "精选" : "普通"}</span>
+                    <span class="tag ${post.hidden ? "danger" : ""}">${post.hidden ? "隐藏" : "展示"}</span>
+                  </td>
+                  <td>${dateText(post.createdAt)}</td>
+                  <td>
+                    <button class="btn small secondary" onclick="patchPost('${esc(post.id)}', {featured: ${!post.featured}})">${post.featured ? "取消精选" : "设为精选"}</button>
+                    <button class="btn small secondary" onclick="patchPost('${esc(post.id)}', {hidden: ${!post.hidden}})">${post.hidden ? "恢复展示" : "隐藏"}</button>
+                    <button class="btn small danger" onclick="deletePost('${esc(post.id)}')">删除</button>
+                  </td>
+                </tr>`;
+              }).join("")}
+            </tbody>
+          </table>`;
+      }
+
+      async function patchPost(id, patch) {
+        try {
+          await api(`/api/admin/posts/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(patch) });
+          toast("帖子已更新");
+          await loadAll();
+        } catch (error) { toast(error.message); }
+      }
+
+      async function deletePost(id) {
+        if (!confirm("删除这条帖子？")) return;
+        try {
+          await api(`/api/admin/posts/${encodeURIComponent(id)}`, { method: "DELETE" });
+          toast("帖子已删除");
+          await loadAll();
+        } catch (error) { toast(error.message); }
+      }
+
+      function renderReports() {
+        $("reportCount").textContent = `${state.reports.length} 条举报`;
+        $("reportsBody").innerHTML = `
+          <table>
+            <thead><tr><th>目标</th><th>原因与内容</th><th>举报人</th><th>时间</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody>
+              ${state.reports.map((report) => `
+                <tr>
+                  <td><span class="tag ${report.targetType === "user" ? "warn" : ""}">${report.targetType === "user" ? "用户" : "帖子"}</span><br>#${esc(report.targetId)}</td>
+                  <td><strong>${esc(report.reason || "未填写原因")}</strong><div class="muted">${esc(report.content || "无补充内容")}</div></td>
+                  <td>${esc(report.reporter || "匿名")}</td>
+                  <td>${dateText(report.createdAt)}</td>
+                  <td><span class="tag ${report.status === "pending" ? "warn" : (report.status === "resolved" ? "" : "muted")}">${esc(report.status)}</span></td>
+                  <td>
+                    ${report.status === "pending" ? `
+                      <button class="btn small" onclick="updateReport('${esc(report.id)}', 'resolved')">已处理</button>
+                      <button class="btn small secondary" onclick="updateReport('${esc(report.id)}', 'dismissed')">驳回</button>
+                    ` : `<button class="btn small secondary" onclick="updateReport('${esc(report.id)}', 'pending')">重新打开</button>`}
+                  </td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>`;
+      }
+
+      async function updateReport(id, status) {
+        try {
+          await api(`/api/admin/reports/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ status }) });
+          toast("举报状态已更新");
+          await loadAll();
+        } catch (error) { toast(error.message); }
+      }
+
+      function renderCarousel() {
+        $("carouselList").innerHTML = state.carousel.map((item, index) => `
+          <div class="carousel-item">
+            <img src="${esc(item.image)}" alt="${esc(item.title)}" />
+            <div class="carousel-fields">
+              <input class="carousel-input" value="${esc(item.title)}" placeholder="标题" oninput="carouselField(${index}, 'title', this.value)" />
+              <input class="carousel-input" value="${esc(item.subtitle)}" placeholder="副标题" oninput="carouselField(${index}, 'subtitle', this.value)" />
+              <input class="carousel-input wide" value="${esc(item.image)}" placeholder="图片 URL" oninput="carouselField(${index}, 'image', this.value)" />
+              <input class="carousel-input wide" value="${esc(item.link)}" placeholder="跳转链接" oninput="carouselField(${index}, 'link', this.value)" />
+            </div>
+            <div class="carousel-tools">
+              <label><input type="checkbox" ${item.active ? "checked" : ""} onchange="carouselField(${index}, 'active', this.checked)" /> 启用</label>
+              <button class="btn small secondary" onclick="moveCarousel(${index}, -1)">上移</button>
+              <button class="btn small secondary" onclick="moveCarousel(${index}, 1)">下移</button>
+              <button class="btn small danger" onclick="removeCarousel(${index})">删除</button>
+            </div>
+          </div>
+        `).join("") || `<div class="muted">还没有轮播项。</div>`;
+      }
+
+      function carouselField(index, key, value) {
+        state.carousel[index] = { ...state.carousel[index], [key]: value };
+      }
+
+      function moveCarousel(index, delta) {
+        const target = index + delta;
+        if (target < 0 || target >= state.carousel.length) return;
+        const copy = [...state.carousel];
+        [copy[index], copy[target]] = [copy[target], copy[index]];
+        state.carousel = copy;
+        renderCarousel();
+      }
+
+      function removeCarousel(index) {
+        state.carousel.splice(index, 1);
+        renderCarousel();
+      }
+
+      function addCarousel() {
+        state.carousel.push({
+          id: `slide_new_${Date.now()}`,
+          title: "新的轮播",
+          subtitle: "",
+          image: "/assets/post_1.jpg",
+          link: "https://circle.mofukey.top/",
+          active: false
+        });
+        renderCarousel();
+      }
+
+      async function saveCarousel() {
+        try {
+          await api("/api/admin/carousel", { method: "PUT", body: JSON.stringify({ items: state.carousel }) });
+          toast("轮播配置已保存");
+          await loadAll();
+        } catch (error) { toast(error.message); }
+      }
+
+      $("loginForm").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const token = $("loginToken").value.trim();
+        if (!token) return;
+        state.token = token;
+        $("loginError").textContent = "";
+        try {
+          await api("/api/admin/session");
+          localStorage.setItem("mofukey_admin_token", token);
+          showApp();
+          await loadAll();
+        } catch (error) {
+          state.token = "";
+          $("loginError").textContent = error.message;
+        }
+      });
+      $("logoutButton").addEventListener("click", logout);
+      $("refreshButton").addEventListener("click", loadAll);
+      $("addCarousel").addEventListener("click", addCarousel);
+      $("saveCarousel").addEventListener("click", saveCarousel);
+      document.querySelectorAll(".tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          document.querySelectorAll(".tab").forEach((item) => item.classList.remove("active"));
+          tab.classList.add("active");
+          document.querySelectorAll(".tab-panel").forEach((panel) => panel.classList.add("hidden"));
+          $(`panel-${tab.dataset.tab}`).classList.remove("hidden");
+        });
+      });
+
+      (async () => {
+        if (!state.token) {
+          showLogin();
+          return;
+        }
+        try {
+          await api("/api/admin/session");
+          showApp();
+          await loadAll();
+        } catch (error) {
+          showLogin();
+        }
+      })();
+    </script>
+  </body>
+</html>

@@ -1,5 +1,6 @@
 package com.mofukey
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListState
@@ -23,8 +24,12 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
 import ui.feice.mochi.basic.MochiTabBarDefaults
 import ui.feice.mochi.basic.MochiTabItem
+import ui.feice.mochi.basic.MochiBrowserSheet
+import ui.feice.mochi.basic.ProvideMochiBrowserUriHandler
 import ui.feice.mochi.basic.MochiToastHost
 import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.mochiSheetBackdrop
+import ui.feice.mochi.basic.rememberMochiBrowserState
 import ui.feice.mochi.basic.rememberMochiToastState
 import ui.feice.mochi.effect.overscroll.ProvideMochiOverscroll
 import ui.feice.mochi.icons.MochiIconStyle
@@ -53,6 +58,7 @@ private const val OfficialMessagesRoute = "messages/official"
 private const val InteractionPrefix = "interactions/"
 private const val PostPrefix = "post/"
 private const val MediaPrefix = "media/"
+private const val StatsPrefix = "me/stats/"
 private const val ComposeRoute = "compose"
 private const val BoardPrefix = "board/"
 private const val BoardComposePrefix = "compose/"
@@ -70,24 +76,34 @@ fun MofukeyApp() {
 
     MochiTheme(controller = state.settings.controller, materials = materials) {
         val toast = rememberMochiToastState()
+        val browser = rememberMochiBrowserState()
         val toastColors = ui.feice.mochi.basic.MochiToastDefaults.colors(
-            container = MochiTheme.colorScheme.primaryContainer,
-            content = MochiTheme.colorScheme.onPrimaryContainer,
-            secondary = MochiTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.84f),
-            glow = MochiTheme.colorScheme.primary.copy(alpha = 0.32f),
+            container = MochiTheme.colorScheme.surface,
+            content = MochiTheme.colorScheme.onSurface,
+            secondary = MochiTheme.colorScheme.onSurfaceVariant,
+            glow = MochiTheme.colorScheme.primary.copy(alpha = 0.18f),
         )
-        ProvideMochiOverscroll {
-            when (state.stage) {
-                AppStage.Splash -> MofukeySplashScreen(onFinished = state::finishSplash)
-                AppStage.Auth -> MofukeyAuthScreen(
-                    auth = state.auth,
-                    profileState = state.profile,
-                    onAuthenticated = state::onAuthenticated,
-                )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .mochiSheetBackdrop(browser.sheetState),
+        ) {
+            ProvideMochiBrowserUriHandler(browser) {
+                ProvideMochiOverscroll {
+                    when (state.stage) {
+                        AppStage.Splash -> MofukeySplashScreen(onFinished = state::finishSplash)
+                        AppStage.Auth -> MofukeyAuthScreen(
+                            auth = state.auth,
+                            profileState = state.profile,
+                            onAuthenticated = state::onAuthenticated,
+                        )
 
-                AppStage.Main -> MofukeyMain(state = state, toast = toast)
+                        AppStage.Main -> MofukeyMain(state = state, toast = toast)
+                    }
+                    MochiToastHost(state = toast, colors = toastColors)
+                }
             }
-            MochiToastHost(state = toast, colors = toastColors)
+            MochiBrowserSheet(state = browser)
         }
     }
 }
@@ -178,6 +194,13 @@ private fun MofukeyMain(
                 auth = state.auth,
                 onMessage = { toast.show(it) },
             )
+            route.startsWith(StatsPrefix) -> MyStatsScreen(
+                kind = route.removePrefix(StatsPrefix),
+                profileState = state.profile,
+                socialState = state.social,
+                onOpenUser = { nav.push("$UserPrefix$it") },
+                onOpenPost = { nav.push("$PostPrefix$it") },
+            )
 
             route == MembershipRoute -> MembershipScreen(
                 profileState = state.profile,
@@ -237,6 +260,7 @@ private fun MofukeyMain(
                     state = state,
                     onOpenChat = { nav.push("$ChatPrefix$it") },
                     onOpenPost = { nav.push("$PostPrefix$it") },
+                    onOpenProfile = { nav.push("$UserPrefix$it") },
                     onOpenUserInfo = { nav.push("userinfo/$it") },
                     onOpenMedia = { id, index -> nav.push("$MediaPrefix$id/$index") },
                     onMessage = { toast.show(it) },
@@ -268,6 +292,7 @@ private fun MofukeyMain(
                     postId = postId,
                     initialIndex = startIndex,
                     state = state,
+                    onMessage = { toast.show(it) },
                 )
             }
 
@@ -378,6 +403,7 @@ private fun MofukeyTabs(
                 onOpenMembership = { onOpen(MembershipRoute) },
                 onOpenSettings = { onOpen(SettingsRoute) },
                 onOpenAbout = { onOpen(AboutRoute) },
+                onOpenStats = { onOpen("$StatsPrefix$it") },
                 onLogout = state::logout,
             )
         }

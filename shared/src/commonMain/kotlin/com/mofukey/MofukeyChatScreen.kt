@@ -17,8 +17,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,12 +29,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.delay
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiChipGroup
@@ -41,6 +45,10 @@ import ui.feice.mochi.basic.MochiComposerIconButton
 import ui.feice.mochi.basic.MochiComposerReplyBanner
 import ui.feice.mochi.basic.MochiContextMenu
 import ui.feice.mochi.basic.MochiItem
+import ui.feice.mochi.basic.MochiMessageBubble
+import ui.feice.mochi.basic.MochiMessageBubbleDefaults
+import ui.feice.mochi.basic.MochiMessagePosition
+import ui.feice.mochi.basic.MochiMessageRow
 import ui.feice.mochi.basic.MochiRemovableChip
 import ui.feice.mochi.basic.MochiToolbarScaffold
 import ui.feice.mochi.basic.Text
@@ -50,6 +58,7 @@ import ui.feice.mochi.navigation.MochiTitleBar
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.theme.LocalContentColor
 
 @Composable
 internal fun ChatDetailScreen(
@@ -80,10 +89,14 @@ internal fun ChatDetailScreen(
     var draft by rememberSaveable { mutableStateOf("") }
     var trayExpanded by rememberSaveable { mutableStateOf(false) }
     var replyingTo by remember { mutableStateOf<ChatMessage?>(null) }
+    var recording by remember { mutableStateOf(false) }
+    var recordingSeconds by remember { mutableIntStateOf(0) }
     val draftAttachments = remember { mutableStateListOf<ChatAttachment>() }
     val resourcePicker = LocalPlatformResourcePicker.current
     val voiceRecorder = LocalPlatformVoiceRecorder.current
     val messages = state.social.chatMessages(user.id)
+    val myAvatar = rememberProfileImage(state.profile.avatarPath)
+    val myName = state.profile.profile.displayName
     val listState = rememberLazyListState()
     val attachmentSequence = remember { intArrayOf(0) }
     val clipboard = LocalClipboardManager.current
@@ -110,12 +123,57 @@ internal fun ChatDetailScreen(
         resourcePicker.pick(kind, ::addAttachment)
     }
 
+    fun sendDraft() {
+        if (draft.isBlank() && draftAttachments.isEmpty()) return
+        state.social.sendChatMessage(
+            userId = user.id,
+            text = draft,
+            attachments = draftAttachments.toList(),
+            replyToSender = replyingTo?.let { if (it.outgoing) "我" else user.name },
+            replyToText = replyingTo?.let(::chatMessagePreview),
+        )
+        draft = ""
+        draftAttachments.clear()
+        replyingTo = null
+    }
+
     fun startVoiceMessage() {
-        if (voiceRecorder.isAvailable) {
-            voiceRecorder.record(::addAttachment)
-        } else {
+        if (!voiceRecorder.isAvailable) {
             pick(ResourceKind.Voice)
+            return
         }
+        if (recording) {
+            voiceRecorder.stop { result ->
+                recording = false
+                addAttachment(result)
+                if (result is ResourcePickResult.Picked) {
+                    sendDraft()
+                }
+            }
+        } else {
+            voiceRecorder.start { started ->
+                recording = started
+                if (started) {
+                    trayExpanded = false
+                } else {
+                    onMessage("需要麦克风权限才能录音")
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(recording) {
+        if (recording) {
+            recordingSeconds = 0
+            while (true) {
+                delay(1000)
+                recordingSeconds += 1
+            }
+        }
+    }
+
+    DisposableEffect(voiceRecorder) {
+        onDispose { voiceRecorder.cancel() }
     }
 
     LaunchedEffect(messages.size) {
@@ -128,21 +186,16 @@ internal fun ChatDetailScreen(
             MochiComposerBar(
                 value = draft,
                 onValueChange = { draft = it },
-                onSend = {
-                    state.social.sendChatMessage(
-                        userId = user.id,
-                        text = draft,
-                        attachments = draftAttachments.toList(),
-                        replyToSender = replyingTo?.let { if (it.outgoing) "我" else user.name },
-                        replyToText = replyingTo?.let(::chatMessagePreview),
-                    )
-                    draft = ""
-                    draftAttachments.clear()
-                    replyingTo = null
-                },
+                onSend = ::sendDraft,
                 modifier = Modifier.align(Alignment.BottomCenter),
-                placeholder = "回复 ${user.name}…",
-                canSend = draft.isNotBlank() || draftAttachments.isNotEmpty(),
+                placeholder = if (recording) {
+                    val minutes = (recordingSeconds / 60).toString().padStart(2, '0')
+                    val seconds = (recordingSeconds % 60).toString().padStart(2, '0')
+                    "正在录音 $minutes:$seconds"
+                } else {
+                    "回复 ${user.name}…"
+                },
+                canSend = !recording && (draft.isNotBlank() || draftAttachments.isNotEmpty()),
                 replyBanner = replyingTo?.let { message ->
                     {
                         MochiComposerReplyBanner(
@@ -154,7 +207,10 @@ internal fun ChatDetailScreen(
                 },
                 secondaryAction = {
                     MochiComposerIconButton(onClick = ::startVoiceMessage) {
-                        MochiLucideIcon("mic", contentDescription = "语音输入")
+                        MochiLucideIcon(
+                            if (recording) "square" else "mic",
+                            contentDescription = if (recording) "停止录音" else "开始录音",
+                        )
                     }
                 },
                 trayExpanded = trayExpanded,
@@ -192,7 +248,7 @@ internal fun ChatDetailScreen(
                         )
                         ResourceChoice(
                             icon = "mic",
-                            label = "语音",
+                            label = "录音",
                             onClick = ::startVoiceMessage,
                         )
                         ResourceChoice(
@@ -225,12 +281,21 @@ internal fun ChatDetailScreen(
                     end = 16.dp,
                     bottom = 124.dp,
                 ),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.Top,
             ) {
                 items(messages.size, key = { messages[it].id }) { index ->
                     val message = messages[index]
+                    val position = MochiMessagePosition.of(
+                        joinsPrevious = index > 0 && messages[index - 1].outgoing == message.outgoing,
+                        joinsNext = index < messages.lastIndex &&
+                            messages[index + 1].outgoing == message.outgoing,
+                    )
                     ChatMessageWithMenu(
                         message = message,
+                        position = position,
+                        user = user,
+                        myAvatar = myAvatar,
+                        myName = myName,
                         onReply = { replyingTo = message },
                         onCopy = {
                             clipboard.setText(AnnotatedString(chatMessageCopyText(message)))
@@ -261,6 +326,10 @@ private fun chatMessageCopyText(message: ChatMessage): String = buildString {
 @Composable
 private fun ChatMessageWithMenu(
     message: ChatMessage,
+    position: MochiMessagePosition,
+    user: SocialUser,
+    myAvatar: ImageBitmap?,
+    myName: String,
     onReply: () -> Unit,
     onCopy: () -> Unit,
 ) {
@@ -276,14 +345,55 @@ private fun ChatMessageWithMenu(
             onClick = onCopy,
         ),
     )
-    MochiContextMenu(
-        items = items,
-        shape = MochiRoundedRectangle(18.dp),
-        cornerRadius = 18.dp,
-        previewCornerRadius = 22.dp,
-        preview = { ChatMessageBubble(message) },
+    val status = buildString {
+        append(message.timeLabel)
+        if (message.outgoing) append(" · 已读")
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Bottom,
     ) {
-        ChatMessageBubble(message)
+        if (!message.outgoing) {
+            SocialAvatar(user = user, size = 34.dp)
+            Spacer(Modifier.width(6.dp))
+        }
+        MochiMessageRow(
+            outgoing = message.outgoing,
+            modifier = Modifier.weight(1f),
+            position = position,
+            status = status,
+        ) {
+            MochiContextMenu(
+                items = items,
+                shape = MochiMessageBubbleDefaults.shape(message.outgoing, position),
+                previewCornerRadius = 22.dp,
+                preview = {
+                    MochiMessageBubble(
+                        outgoing = message.outgoing,
+                        position = position,
+                    ) {
+                        ChatBubbleContent(message)
+                    }
+                },
+            ) {
+                MochiMessageBubble(
+                    outgoing = message.outgoing,
+                    position = position,
+                ) {
+                    ChatBubbleContent(message)
+                }
+            }
+        }
+        if (message.outgoing) {
+            Spacer(Modifier.width(6.dp))
+            MofukeyAvatar(
+                size = 34.dp,
+                image = myAvatar,
+                imageKey = if (myAvatar == null) "user_avatar" else null,
+                initial = myName,
+                contentDescription = "我的头像",
+            )
+        }
     }
 }
 
@@ -300,93 +410,47 @@ private fun ResourceChoice(icon: String, label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ChatMessageBubble(message: ChatMessage) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = if (message.outgoing) Arrangement.End else Arrangement.Start,
-    ) {
-        Column(
-            modifier = Modifier.widthIn(max = 292.dp),
-            horizontalAlignment = if (message.outgoing) Alignment.End else Alignment.Start,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Box(
+private fun ChatBubbleContent(message: ChatMessage) {
+    val contentColor = LocalContentColor.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!message.replyToText.isNullOrBlank()) {
+            Column(
                 modifier = Modifier
-                    .clip(MochiRoundedRectangle(18.dp))
-                    .background(
-                        if (message.outgoing) {
-                            MochiTheme.colorScheme.primary
-                        } else {
-                            MochiTheme.colorScheme.surfaceContainerHigh
-                        },
-                    )
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                    .fillMaxWidth()
+                    .clip(MochiRoundedRectangle(10.dp))
+                    .background(contentColor.copy(alpha = 0.10f))
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!message.replyToText.isNullOrBlank()) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(MochiRoundedRectangle(10.dp))
-                                .background(
-                                    if (message.outgoing) {
-                                        MochiTheme.colorScheme.onPrimary.copy(alpha = 0.14f)
-                                    } else {
-                                        MochiTheme.colorScheme.surfaceContainerHighest
-                                    },
-                                )
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Text(
-                                text = "回复 ${message.replyToSender.orEmpty()}",
-                                style = MochiTheme.textStyles.labelSmall,
-                                color = if (message.outgoing) {
-                                    MochiTheme.colorScheme.onPrimary.copy(alpha = 0.78f)
-                                } else {
-                                    MochiTheme.colorScheme.primary
-                                },
-                            )
-                            Text(
-                                text = message.replyToText,
-                                style = MochiTheme.textStyles.footnote,
-                                color = if (message.outgoing) {
-                                    MochiTheme.colorScheme.onPrimary
-                                } else {
-                                    MochiTheme.colorScheme.onSurface
-                                },
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    if (message.text.isNotBlank()) {
-                        Text(
-                            text = message.text,
-                            style = MochiTheme.textStyles.body,
-                            color = if (message.outgoing) {
-                                MochiTheme.colorScheme.onPrimary
-                            } else {
-                                MochiTheme.colorScheme.onSurface
-                            },
-                        )
-                    }
-                    message.attachments.forEach { attachment ->
-                        ChatAttachmentView(attachment, outgoing = message.outgoing)
-                    }
-                }
+                Text(
+                    text = "回复 ${message.replyToSender.orEmpty()}",
+                    style = MochiTheme.textStyles.labelSmall,
+                    color = contentColor.copy(alpha = 0.76f),
+                )
+                Text(
+                    text = message.replyToText,
+                    style = MochiTheme.textStyles.footnote,
+                    color = contentColor,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
+        }
+        if (message.text.isNotBlank()) {
             Text(
-                text = message.timeLabel,
-                style = MochiTheme.textStyles.labelSmall,
-                color = MochiTheme.colorScheme.onSurfaceVariant,
+                text = message.text,
+                style = MochiTheme.textStyles.body,
+                color = contentColor,
             )
+        }
+        message.attachments.forEach { attachment ->
+            ChatAttachmentView(attachment)
         }
     }
 }
 
 @Composable
-private fun ChatAttachmentView(attachment: ChatAttachment, outgoing: Boolean) {
+private fun ChatAttachmentView(attachment: ChatAttachment) {
     when (attachment.kind) {
         ResourceKind.Image -> {
             val bitmap = rememberProfileImage(attachment.path)
@@ -404,7 +468,6 @@ private fun ChatAttachmentView(attachment: ChatAttachment, outgoing: Boolean) {
                 ResourceAttachmentLabel(
                     icon = "image",
                     label = attachment.displayName,
-                    outgoing = outgoing,
                 )
             }
         }
@@ -425,37 +488,31 @@ private fun ChatAttachmentView(attachment: ChatAttachment, outgoing: Boolean) {
             ResourceAttachmentLabel(
                 icon = icon,
                 label = "$prefix · ${attachment.displayName}",
-                outgoing = outgoing,
             )
         }
     }
 }
 
 @Composable
-private fun ResourceAttachmentLabel(icon: String, label: String, outgoing: Boolean) {
+private fun ResourceAttachmentLabel(icon: String, label: String) {
+    val contentColor = LocalContentColor.current
     Row(
         modifier = Modifier
             .clip(MochiRoundedRectangle(12.dp))
-            .background(
-                if (outgoing) {
-                    MochiTheme.colorScheme.onPrimary.copy(alpha = 0.16f)
-                } else {
-                    MochiTheme.colorScheme.surfaceContainerHighest
-                },
-            )
+            .background(contentColor.copy(alpha = 0.12f))
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         MochiLucideIcon(
             icon,
             size = 20.dp,
-            tint = if (outgoing) MochiTheme.colorScheme.onPrimary else MochiTheme.colorScheme.primary,
+            tint = contentColor,
         )
         Spacer(Modifier.width(6.dp))
         Text(
             text = label,
             style = MochiTheme.textStyles.footnote,
-            color = if (outgoing) MochiTheme.colorScheme.onPrimary else MochiTheme.colorScheme.onSurface,
+            color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
