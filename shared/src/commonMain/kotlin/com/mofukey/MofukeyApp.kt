@@ -5,8 +5,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -88,12 +92,25 @@ private fun MofukeyMain(
 ) {
     val nav = rememberMochiNavigator(Root)
     val pendingReview = state.profile.pendingReview
+    val updateClient = LocalPlatformUpdateClient.current
+    val appVersion = LocalPlatformAppInfo.current.versionName.ifBlank { "0.0.0" }
+    val uriHandler = LocalUriHandler.current
+    var startupUpdate by remember { mutableStateOf<UpdateCheckResult?>(null) }
 
     LaunchedEffect(pendingReview) {
         if (pendingReview != null) {
             delay(3500)
             state.profile.approvePendingReview()
             toast.show("资料审核通过，新的内容已生效")
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (state.update.autoCheck) {
+            val result = checkMofukeyUpdate(updateClient, appVersion, state.update.channel)
+            if (result.hasUpdate) {
+                startupUpdate = result
+            }
         }
     }
 
@@ -132,7 +149,7 @@ private fun MofukeyMain(
                 onMessage = { toast.show(it) },
             )
 
-            route == AboutRoute -> AboutScreen()
+            route == AboutRoute -> AboutScreen(updateState = state.update)
 
             route == MembershipRoute -> MembershipScreen(
                 profileState = state.profile,
@@ -213,6 +230,15 @@ private fun MofukeyMain(
                 )
             }
         }
+    }
+    startupUpdate?.let { result ->
+        MofukeyUpdateDialog(
+            result = result,
+            currentVersion = appVersion,
+            channel = state.update.channel,
+            onDismiss = { startupUpdate = null },
+            onOpenRelease = { url -> runCatching { uriHandler.openUri(url) } },
+        )
     }
 }
 

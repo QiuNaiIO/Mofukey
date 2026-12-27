@@ -7,9 +7,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-// 版本号自动叠加：versionName = 0.0.<Git 提交数>，versionCode 取同一个提交数。
-// 仓库第一个提交为 v0.0.1，此后每次提交自动变为 v0.0.2、v0.0.3……
-// 没有 Git 历史时回退到 0.0.1，保证源码压缩包也能直接构建。
+// 版本号自动叠加：v<major>.<minor>.<patch>。
+// 从第 13 个提交开始使用新规则，基线为 v0.1.0。
+// patch 0–9，满 10 进 minor；minor 0–99，满 100 进 major。
+// patch 为 0 是正式版，其余是测试 / 补丁版。
 fun gitCommitCount(projectDir: File): Int = runCatching {
     ProcessBuilder("git", "rev-list", "--count", "HEAD")
         .directory(projectDir)
@@ -21,7 +22,24 @@ fun gitCommitCount(projectDir: File): Int = runCatching {
 }.getOrDefault(1).coerceAtLeast(1)
 
 val autoVersionCode = gitCommitCount(rootDir)
-val autoVersionName = "0.0.$autoVersionCode"
+
+data class AutoVersion(val name: String, val code: Int)
+
+fun autoVersion(commitCount: Int): AutoVersion {
+    val baseCommit = 13
+    val sequence = (commitCount - baseCommit).coerceAtLeast(0)
+    val minorGroup = sequence / 10
+    val major = (1 + minorGroup) / 100
+    val minor = (1 + minorGroup) % 100
+    val patch = sequence % 10
+    return AutoVersion(
+        name = "$major.$minor.$patch",
+        code = major * 10000 + minor * 100 + patch,
+    )
+}
+
+val resolvedVersion = autoVersion(autoVersionCode)
+val autoVersionName = resolvedVersion.name
 
 android {
     namespace = "com.mofukey"
@@ -31,7 +49,7 @@ android {
         applicationId = "com.mofukey"
         minSdk = 23
         targetSdk = 35
-        versionCode = autoVersionCode
+        versionCode = resolvedVersion.code
         versionName = autoVersionName
     }
 

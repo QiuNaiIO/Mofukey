@@ -42,7 +42,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "Mofukey"
-            packageVersion = "1.0.0"
+            packageVersion = desktopVersionName(rootDir)
             description = "Mofukey"
         }
     }
@@ -58,5 +58,10 @@ fun desktopVersionName(projectDir: File): String {
             .bufferedReader()
             .use { it.readText().trim().toInt() }
     }.getOrDefault(1).coerceAtLeast(1)
-    return "0.0.$count"
+    val sequence = (count - 13).coerceAtLeast(0)
+    val minorGroup = sequence / 10
+    val major = (1 + minorGroup) / 100
+    val minor = (1 + minorGroup) % 100
+    val patch = sequence % 10
+    return "$major.$minor.$patch"
 }

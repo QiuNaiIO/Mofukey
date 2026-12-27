@@ -33,7 +33,13 @@ jobs:
         run: |
           set -euo pipefail
           count="$(git rev-list --count HEAD)"
-          version="0.0.${count}"
+          sequence=$((count - 13))
+          if [ "$sequence" -lt 0 ]; then sequence=0; fi
+          minor_group=$((sequence / 10))
+          major=$(((1 + minor_group) / 100))
+          minor=$(((1 + minor_group) % 100))
+          patch=$((sequence % 10))
+          version="${major}.${minor}.${patch}"
           echo "name=${version}" >> "$GITHUB_OUTPUT"
           echo "tag=v${version}" >> "$GITHUB_OUTPUT"
           echo "Mofukey v${version}"

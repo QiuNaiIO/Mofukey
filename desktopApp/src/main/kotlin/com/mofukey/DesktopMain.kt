@@ -24,6 +24,7 @@ fun main() = application {
         val crypto = remember { DesktopCrypto() }
         val tilt = remember { DesktopTilt() }
         val appInfo = remember { DesktopAppInfo() }
+        val updateClient = remember { DesktopUpdateClient() }
         CompositionLocalProvider(
             LocalKeyValueStore provides store,
             LocalPlatformImages provides images,
@@ -33,6 +34,7 @@ fun main() = application {
             LocalPlatformCrypto provides crypto,
             LocalPlatformTilt provides tilt,
             LocalPlatformAppInfo provides appInfo,
+            LocalPlatformUpdateClient provides updateClient,
         ) {
             MofukeyApp()
         }

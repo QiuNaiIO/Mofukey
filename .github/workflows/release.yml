@@ -19,6 +19,8 @@ jobs:
       code: ${{ steps.version.outputs.code }}
       name: ${{ steps.version.outputs.name }}
       tag: ${{ steps.version.outputs.tag }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      make_latest: ${{ steps.version.outputs.make_latest }}
     steps:
       - name: Check out full history
         uses: actions/checkout@v7
@@ -31,10 +33,25 @@ jobs:
         run: |
           set -euo pipefail
           count="$(git rev-list --count HEAD)"
-          version="0.0.${count}"
-          echo "code=${count}" >> "$GITHUB_OUTPUT"
+          sequence=$((count - 13))
+          if [ "$sequence" -lt 0 ]; then sequence=0; fi
+          minor_group=$((sequence / 10))
+          major=$(((1 + minor_group) / 100))
+          minor=$(((1 + minor_group) % 100))
+          patch=$((sequence % 10))
+          version="${major}.${minor}.${patch}"
+          code=$((major * 10000 + minor * 100 + patch))
+          prerelease=false
+          make_latest=true
+          if [ "$patch" -ne 0 ]; then
+            prerelease=true
+            make_latest=false
+          fi
+          echo "code=${code}" >> "$GITHUB_OUTPUT"
           echo "name=${version}" >> "$GITHUB_OUTPUT"
           echo "tag=v${version}" >> "$GITHUB_OUTPUT"
+          echo "prerelease=${prerelease}" >> "$GITHUB_OUTPUT"
+          echo "make_latest=${make_latest}" >> "$GITHUB_OUTPUT"
           echo "Mofukey v${version}"
 
   android:
@@ -177,5 +194,7 @@ jobs:
           tag_name: ${{ needs.version.outputs.tag }}
           name: Mofukey ${{ needs.version.outputs.tag }}
           body_path: release-notes.md
+          prerelease: ${{ needs.version.outputs.prerelease == 'true' }}
+          make_latest: ${{ needs.version.outputs.make_latest }}
           files: artifacts/*
           fail_on_unmatched_files: true

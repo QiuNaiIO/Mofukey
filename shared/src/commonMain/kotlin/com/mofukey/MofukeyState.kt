@@ -403,6 +403,7 @@ class MofukeyAppState(
     val profile = MofukeyProfileState(store)
     val auth = MofukeyAuthState(store, crypto)
     val social = MofukeySocialState(store)
+    val update = MofukeyUpdateState(store)
 
     var stage by mutableStateOf(AppStage.Splash)
         private set

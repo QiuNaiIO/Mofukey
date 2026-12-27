@@ -12,6 +12,8 @@ import java.awt.Frame
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.security.MessageDigest
 import java.util.Properties
 import javax.imageio.ImageIO
@@ -222,6 +224,30 @@ class DesktopVoiceRecorder : PlatformVoiceRecorder {
 
     override fun record(onResult: (ResourcePickResult) -> Unit) {
         onResult(ResourcePickResult.Failed)
+    }
+}
+
+class DesktopUpdateClient : PlatformUpdateClient {
+    override suspend fun fetchReleaseJson(): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val connection = URL(
+                "https://api.github.com/repos/QiuNaiIO/Mofukey/releases?per_page=30",
+            ).openConnection() as HttpURLConnection
+            try {
+                connection.requestMethod = "GET"
+                connection.connectTimeout = 8_000
+                connection.readTimeout = 8_000
+                connection.setRequestProperty("Accept", "application/vnd.github+json")
+                connection.setRequestProperty("User-Agent", "Mofukey-Desktop")
+                if (connection.responseCode !in 200..299) {
+                    null
+                } else {
+                    connection.inputStream.bufferedReader().use { it.readText() }
+                }
+            } finally {
+                connection.disconnect()
+            }
+        }.getOrNull()
     }
 }
 

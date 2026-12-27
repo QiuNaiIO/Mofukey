@@ -26,6 +26,7 @@ class MainActivity : ComponentActivity() {
             val crypto = remember { AndroidCrypto() }
             val tilt = remember { AndroidTilt(context) }
             val appInfo = remember { AndroidAppInfo(context) }
+            val updateClient = remember { AndroidUpdateClient() }
             CompositionLocalProvider(
                 LocalKeyValueStore provides store,
                 LocalPlatformImages provides images,
@@ -35,6 +36,7 @@ class MainActivity : ComponentActivity() {
                 LocalPlatformCrypto provides crypto,
                 LocalPlatformTilt provides tilt,
                 LocalPlatformAppInfo provides appInfo,
+                LocalPlatformUpdateClient provides updateClient,
             ) {
                 MofukeyApp()
             }

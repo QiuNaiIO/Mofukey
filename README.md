@@ -22,7 +22,8 @@ Android、Windows、macOS 和 Linux 共用同一套 Compose 界面源码，各�
 - **设置**：编辑资料入口、当前账号与退出登录；关于入口。
 - **账号**：本地注册 / 登录、持久会话；注册和编辑资料时可设置唯一 Mofukey ID；密码只保存 SHA-256 哈希，仓库内提供演示账号 `mofukey / mofukey`。
 - **等级**：参考哔哩哔哩的 Lv0–Lv6 经验门槛，显示等级徽标、经验进度和下一级提示。
-- **关于**：按原仓库 About 页重做：圆角项目 logo、版本标签、秋奈头像、开发者、贡献者、项目链接和开源鸣谢。
+- **关于**：按原仓库 About 页重做：圆角项目 logo、版本标签、秋奈头像、开发者与 X / Telegram 社交账号、贡献者、项目链接和开源鸣谢。
+- **更新**：关于页可切换正式版 / 预览版，持久化自动检查开关；手动检查会弹出当前版本、最新版本与更新内容，并可直接前往 GitHub Release。
 - **启动与提示**：启动动画可选跳过；Toast 使用主题 `primaryContainer` 配色。
 - **状态机与记忆**：启动动画 → 登录 / 注册 → 主界面；主题、资料、审核草稿、登录会话、ID、等级、资源消息、圈子、关注、追更、动态、评论与提醒都通过本机键值存储持久化。
 
@@ -47,6 +48,7 @@ Android、Windows、macOS 和 Linux 共用同一套 Compose 界面源码，各�
 Android、Linux、Windows 产物会阻塞式等待并附加到对应的 GitHub Release；
 macOS 产物由独立工作流补传，不阻塞主发布。
 Release 正文会自动从 `CHANGELOG.md` 提取当前版本小节，生成中文更新公告。
+补丁号不为 0 的版本会自动标记为预发布，GitHub Latest 保持最近一次补丁号为 0 的正式版。
 当前接入的是 Maven Central 已发布的 Mochi `0.7.0` Android / desktop 变体；
 iOS 与 Web 需要 Mochi 的源码包装模块，尚未纳入这个发布矩阵。
 
@@ -55,12 +57,14 @@ iOS 与 Web 需要 Mochi 的源码包装模块，尚未纳入这个发布矩阵�
 版本号不需要手动修改，由 Git 提交数自动计算：
 
 ```text
-versionName = 0.0.<git rev-list --count HEAD>
-versionCode = <git rev-list --count HEAD>
+versionName = <major>.<minor>.<patch>
+versionCode = major * 10000 + minor * 100 + patch
 ```
 
-首个提交是 `v0.0.1`，之后每次提交到 `main` 都会自动变为 `v0.0.2`、`v0.0.3`……
-没有 Git 历史时回退到 `0.0.1`，因此源码压缩包也能直接构建。
+从第 13 个提交开始使用新规则，基线为 `v0.1.0`。
+patch 为 0–9，满 10 进 minor；minor 为 0–99，满 100 进 major。
+patch 为 0 的版本是正式版，GitHub 默认展示为 Latest；其余版本是测试 / 补丁版，发布时标记为预发布。
+没有 Git 历史时回退到 `v0.1.0`，因此源码压缩包也能直接构建。
 
 ## 环境
 
@@ -99,6 +103,7 @@ JAVA_HOME=/path/to/jdk-21 ./gradlew -PdesktopOnly=true :desktopApp:run
 - `shared/src/commonMain/kotlin/com/mofukey/MofukeySocialScreens.kt`：官方消息、用户主页与会员页
 - `shared/src/commonMain/kotlin/com/mofukey/MofukeyComposerScreen.kt`：发布动态
 - `shared/src/commonMain/kotlin/com/mofukey/MofukeyChatScreen.kt`：聊天详情
+- `shared/src/commonMain/kotlin/com/mofukey/MofukeyUpdate.kt`：版本解析、更新通道选择和 GitHub Release 检查
 - `shared/src/commonMain/kotlin/com/mofukey/MofukeyMarkdown.kt`：共享 Markdown 渲染
 - `shared/src/commonMain/kotlin/com/mofukey/MofukeySocialModels.kt`：用户、动态、板块与示例数据
 - `shared/src/commonMain/kotlin/com/mofukey/MofukeyProfileModels.kt`：资料、认证与社交持久化模型

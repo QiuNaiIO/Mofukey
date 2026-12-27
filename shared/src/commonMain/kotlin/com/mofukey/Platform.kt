@@ -71,6 +71,10 @@ interface PlatformAppInfo {
     val versionName: String
 }
 
+interface PlatformUpdateClient {
+    suspend fun fetchReleaseJson(): String?
+}
+
 interface KeyValueStore {
     fun getString(key: String, default: String? = null): String?
     fun getInt(key: String, default: Int): Int
@@ -116,6 +120,10 @@ val LocalPlatformTilt = staticCompositionLocalOf<PlatformTilt> {
 
 val LocalPlatformAppInfo = staticCompositionLocalOf<PlatformAppInfo> {
     error("LocalPlatformAppInfo 尚未提供")
+}
+
+val LocalPlatformUpdateClient = staticCompositionLocalOf<PlatformUpdateClient> {
+    error("LocalPlatformUpdateClient 尚未提供")
 }
 
 @Composable

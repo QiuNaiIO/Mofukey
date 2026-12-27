@@ -1,5 +1,32 @@
 # 更新记录
 
+## v0.1.0 - 2026-12-27
+
+换成三段式自动版本号，并在关于页加入可切换正式版 / 预览版的更新检查。补丁号为 0 的版本作为 GitHub Latest 正式版，其余版本标为预发布。
+
+### Added
+
+- 关于页新增「更新」区域：更新通道可选正式版 / 预览版，自动检查更新开关会持久化，点击「检查更新」显示版本号和完整更新内容。
+- 更新检查通过 GitHub Releases API 完成，展示当前版本、最新版本、发布说明，并可直接前往发布页。
+- 自动检查更新开启后，主界面启动时会检查一次，有新版本时弹出更新提示。
+- Android 清单新增网络权限；Android 与桌面端都实现独立的 GitHub Release 获取客户端。
+- 开发者信息新增 X（https://x.com/Qiunai_520）和 Telegram（@Qiunai520）入口。
+
+### Changed
+
+- 自动版本号改为 `<major>.<minor>.<patch>`：
+  - patch 为 0–9，满 10 进 minor；
+  - minor 为 0–99，满 100 进 major；
+  - 从第 13 个提交开始基线为 v0.1.0；
+  - patch 为 0 是正式版，其余版本在 GitHub 上自动标记为预发布，Latest 只指向正式版。
+- Android versionCode 改为 `major * 10000 + minor * 100 + patch`，与 versionName 同步递增。
+- 开发者区域中的「Mofukey 作者（QiuNaiIO）」改为「Mofukey 作者」，GitHub 链接仍保留开发者信息中。
+
+### Tests
+
+- `./gradlew :app:assembleDebug`：Android 构建成功。
+- `./gradlew -PdesktopOnly=true :desktopApp:compileKotlin`：桌面共享代码编译成功。
+
 ## v0.0.12 - 2026-12-27
 
 补齐搜索状态清理和关于页贡献者信息，并区分圈子与我的标签图标。

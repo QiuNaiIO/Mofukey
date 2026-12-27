@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +37,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.launch
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
@@ -900,9 +902,28 @@ internal fun ThemeScreen(
 }
 
 @Composable
-internal fun AboutScreen() {
+internal fun AboutScreen(updateState: MofukeyUpdateState) {
     val version = LocalPlatformAppInfo.current.versionName
+    val versionLabel = version.ifBlank { "0.0.0" }
     val uriHandler = LocalUriHandler.current
+    val updateClient = LocalPlatformUpdateClient.current
+    val scope = rememberCoroutineScope()
+    var checkingUpdate by remember { mutableStateOf(false) }
+    var updateResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
+    val checkForUpdate: () -> Unit = {
+        if (!checkingUpdate) {
+            checkingUpdate = true
+            scope.launch {
+                val result = checkMofukeyUpdate(
+                    client = updateClient,
+                    currentVersion = versionLabel,
+                    channel = updateState.channel,
+                )
+                checkingUpdate = false
+                updateResult = result
+            }
+        }
+    }
     val open: (String) -> Unit = { url ->
         runCatching { uriHandler.openUri(url) }
     }
@@ -954,7 +975,7 @@ internal fun AboutScreen() {
             ) {
                 MochiListRow(
                     title = "秋奈",
-                    subtitle = "Mofukey 作者（QiuNaiIO）",
+                    subtitle = "Mofukey 作者",
                     leadingStyle = MochiListLeadingStyle.Tile,
                     leading = {
                         MochiAvatarButton(
@@ -984,6 +1005,20 @@ internal fun AboutScreen() {
                     chevron = true,
                     onClick = { open("https://github.com/QiuNaiIO") },
                 )
+                MochiListRow(
+                    title = "X",
+                    subtitle = "https://x.com/Qiunai_520",
+                    leading = { MochiLucideIcon("at-sign") },
+                    chevron = true,
+                    onClick = { open("https://x.com/Qiunai_520") },
+                )
+                MochiListRow(
+                    title = "Telegram",
+                    subtitle = "@Qiunai520",
+                    leading = { MochiLucideIcon("send") },
+                    chevron = true,
+                    onClick = { open("https://t.me/Qiunai520") },
+                )
             }
         }
         item {
@@ -1008,6 +1043,39 @@ internal fun AboutScreen() {
                     leading = { MochiLucideIcon("sparkles") },
                     chevron = true,
                     onClick = { open("https://github.com/lucide-icons/lucide/graphs/contributors") },
+                )
+            }
+        }
+        item {
+            MochiListSection(
+                header = "更新",
+                footer = "正式版为补丁号为 0 的版本；预览版包含预发布版本。",
+            ) {
+                MochiListPickerRow(
+                    title = "更新通道",
+                    options = persistentListOf("正式版", "预览版"),
+                    selectedIndex = updateState.channel.ordinal,
+                    onSelect = { index ->
+                        updateState.updateChannel(UpdateChannel.entries[index])
+                    },
+                )
+                MochiListRow(
+                    title = "自动检查更新",
+                    subtitle = "启动应用时检查新版本并提示",
+                    trailing = {
+                        MochiSwitch(
+                            checked = updateState.autoCheck,
+                            onCheckedChange = updateState::updateAutoCheck,
+                        )
+                    },
+                )
+                MochiListRow(
+                    title = "检查更新",
+                    subtitle = "当前版本 v$versionLabel",
+                    leading = { MochiLucideIcon("refresh-cw") },
+                    loading = checkingUpdate,
+                    chevron = true,
+                    onClick = checkForUpdate,
                 )
             }
         }
@@ -1063,6 +1131,15 @@ internal fun AboutScreen() {
                     .padding(top = 4.dp, bottom = 12.dp),
             )
         }
+    }
+    updateResult?.let { result ->
+        MofukeyUpdateDialog(
+            result = result,
+            currentVersion = versionLabel,
+            channel = updateState.channel,
+            onDismiss = { updateResult = null },
+            onOpenRelease = open,
+        )
     }
 }
 
