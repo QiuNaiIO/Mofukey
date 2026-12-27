@@ -217,6 +217,14 @@ class DesktopResourcePicker : PlatformResourcePicker {
         File(System.getProperty("user.home"), ".mofukey")
 }
 
+class DesktopVoiceRecorder : PlatformVoiceRecorder {
+    override val isAvailable: Boolean = false
+
+    override fun record(onResult: (ResourcePickResult) -> Unit) {
+        onResult(ResourcePickResult.Failed)
+    }
+}
+
 class DesktopCrypto : PlatformCrypto {
     override fun sha256(value: String): String =
         MessageDigest.getInstance("SHA-256")

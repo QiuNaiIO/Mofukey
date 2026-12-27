@@ -43,6 +43,11 @@ interface PlatformResourcePicker {
     fun pick(kind: ResourceKind, onResult: (ResourcePickResult) -> Unit)
 }
 
+interface PlatformVoiceRecorder {
+    val isAvailable: Boolean
+    fun record(onResult: (ResourcePickResult) -> Unit)
+}
+
 interface PlatformImages {
     @Composable
     fun rememberSampleImage(key: String): ImageBitmap?
@@ -95,6 +100,10 @@ val LocalProfileImagePicker = staticCompositionLocalOf<ProfileImagePicker> {
 
 val LocalPlatformResourcePicker = staticCompositionLocalOf<PlatformResourcePicker> {
     error("LocalPlatformResourcePicker 尚未提供")
+}
+
+val LocalPlatformVoiceRecorder = staticCompositionLocalOf<PlatformVoiceRecorder> {
+    error("LocalPlatformVoiceRecorder 尚未提供")
 }
 
 val LocalPlatformCrypto = staticCompositionLocalOf<PlatformCrypto> {

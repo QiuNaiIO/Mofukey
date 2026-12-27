@@ -296,6 +296,31 @@ class MofukeySocialState(private val store: KeyValueStore) {
         return reposted
     }
 
+    fun repostComment(postId: String): String = memory.repostComments[postId].orEmpty()
+
+    fun repost(postId: String, comment: String) {
+        val already = postId in memory.repostedPosts
+        val note = comment.trim()
+        memory = memory.copy(
+            repostedPosts = memory.repostedPosts + postId,
+            repostComments = if (note.isEmpty()) {
+                memory.repostComments - postId
+            } else {
+                memory.repostComments + (postId to note)
+            },
+            experience = memory.experience + if (already) 0 else 2,
+        )
+        persist()
+    }
+
+    fun cancelRepost(postId: String) {
+        memory = memory.copy(
+            repostedPosts = memory.repostedPosts - postId,
+            repostComments = memory.repostComments - postId,
+        )
+        persist()
+    }
+
     fun markUninterested(postId: String) {
         memory = memory.copy(uninterestedPosts = memory.uninterestedPosts + postId)
         persist()
@@ -337,6 +362,8 @@ class MofukeySocialState(private val store: KeyValueStore) {
         userId: String,
         text: String,
         attachments: List<ChatAttachment> = emptyList(),
+        replyToSender: String? = null,
+        replyToText: String? = null,
     ) {
         val content = text.trim()
         if (content.isEmpty() && attachments.isEmpty()) return
@@ -347,6 +374,8 @@ class MofukeySocialState(private val store: KeyValueStore) {
             text = content,
             outgoing = true,
             attachments = attachments,
+            replyToSender = replyToSender,
+            replyToText = replyToText,
         )
         memory = memory.copy(
             chatMessages = memory.chatMessages + (userId to existing + message),

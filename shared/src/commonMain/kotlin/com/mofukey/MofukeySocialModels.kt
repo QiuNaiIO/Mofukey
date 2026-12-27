@@ -44,6 +44,7 @@ data class BoardInfo(
     val members: String,
     val posts: String,
     val imageKey: String,
+    val updatedAt: Long = 0L,
 )
 
 data class ConversationInfo(
@@ -159,6 +160,7 @@ internal val Boards = listOf(
         members = "12.8 万",
         posts = "3.6 万",
         imageKey = "post_3",
+        updatedAt = 1L,
     ),
     BoardInfo(
         id = "city",
@@ -167,6 +169,7 @@ internal val Boards = listOf(
         members = "8.4 万",
         posts = "2.1 万",
         imageKey = "post_4",
+        updatedAt = 4L,
     ),
     BoardInfo(
         id = "daily",
@@ -175,6 +178,7 @@ internal val Boards = listOf(
         members = "6.2 万",
         posts = "1.8 万",
         imageKey = "post_5",
+        updatedAt = 2L,
     ),
     BoardInfo(
         id = "sea",
@@ -183,6 +187,7 @@ internal val Boards = listOf(
         members = "5.7 万",
         posts = "9,460",
         imageKey = "post_1",
+        updatedAt = 3L,
     ),
 )
 

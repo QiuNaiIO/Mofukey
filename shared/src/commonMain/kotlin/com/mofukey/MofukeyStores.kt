@@ -25,6 +25,24 @@ enum class AppearanceMode { System, Light, Dark }
 
 enum class TabLabelMode { All, SelectedOnly, IconsOnly }
 
+enum class MofukeyTab(
+    val key: String,
+    val label: String,
+    val icon: String,
+) {
+    Home("home", "主页", "house"),
+    Circles("circles", "圈子", "users"),
+    Messages("messages", "消息", "message-circle"),
+    Me("me", "我的", "user"),
+}
+
+fun defaultTabOrder(): List<String> = MofukeyTab.entries.map { it.key }
+
+fun normalizedTabOrder(order: List<String>): List<String> {
+    val known = MofukeyTab.entries.map { it.key }.toSet()
+    return (order.filter { it in known }.distinct() + defaultTabOrder().filter { it !in order }).toList()
+}
+
 val ColorSchemeMode.appearanceMode: AppearanceMode
     get() = when (this) {
         ColorSchemeMode.System, ColorSchemeMode.MonetSystem -> AppearanceMode.System
@@ -74,6 +92,8 @@ data class MofukeyThemeSettings(
     val tabCollapseOnScroll: Boolean = true,
     val tabSwipeEnabled: Boolean = true,
     val tabMotionEnabled: Boolean = true,
+    val tabOrder: List<String> = defaultTabOrder(),
+    val tabCompact: Boolean = false,
 )
 
 fun MofukeyThemeSettings.toMaterials(): MochiMaterials {
@@ -270,6 +290,12 @@ private fun KeyValueStore.readThemeSettings(): MofukeyThemeSettings {
         tabCollapseOnScroll = getBoolean(KEY_TAB_COLLAPSE, defaults.tabCollapseOnScroll),
         tabSwipeEnabled = getBoolean(KEY_TAB_SWIPE, defaults.tabSwipeEnabled),
         tabMotionEnabled = getBoolean(KEY_TAB_MOTION, defaults.tabMotionEnabled),
+        tabOrder = getString(KEY_TAB_ORDER, null)
+            ?.split(',')
+            ?.filter { it.isNotBlank() }
+            ?.let(::normalizedTabOrder)
+            ?: defaults.tabOrder,
+        tabCompact = getBoolean(KEY_TAB_COMPACT, defaults.tabCompact),
     )
 }
 
@@ -296,6 +322,8 @@ private fun KeyValueStore.writeThemeSettings(value: MofukeyThemeSettings) {
     putBoolean(KEY_TAB_COLLAPSE, value.tabCollapseOnScroll)
     putBoolean(KEY_TAB_SWIPE, value.tabSwipeEnabled)
     putBoolean(KEY_TAB_MOTION, value.tabMotionEnabled)
+    putString(KEY_TAB_ORDER, value.tabOrder.joinToString(","))
+    putBoolean(KEY_TAB_COMPACT, value.tabCompact)
 }
 
 private fun KeyValueStore.readProfile(): MofukeyProfile {
@@ -365,3 +393,5 @@ private const val KEY_TAB_FLOATING_RAIL = "tab_floating_rail"
 private const val KEY_TAB_COLLAPSE = "tab_collapse_on_scroll"
 private const val KEY_TAB_SWIPE = "tab_swipe_enabled"
 private const val KEY_TAB_MOTION = "tab_motion_enabled"
+private const val KEY_TAB_ORDER = "tab_order"
+private const val KEY_TAB_COMPACT = "tab_compact"

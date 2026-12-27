@@ -1,7 +1,10 @@
 package com.mofukey
 
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
+import android.app.Activity
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -258,6 +261,56 @@ fun rememberAndroidResourcePicker(): PlatformResourcePicker {
     }
 }
 
+@Composable
+fun rememberAndroidVoiceRecorder(): PlatformVoiceRecorder {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val pending = remember { mutableStateOf<((ResourcePickResult) -> Unit)?>(null) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val callback = pending.value
+        pending.value = null
+        if (callback == null) return@rememberLauncherForActivityResult
+        val uri = result.data?.data
+        if (result.resultCode != Activity.RESULT_OK || uri == null) {
+            callback(ResourcePickResult.Cancelled)
+            return@rememberLauncherForActivityResult
+        }
+        scope.launch {
+            val saved = importRecordedAudio(context, uri)
+            if (saved != null) {
+                callback(ResourcePickResult.Picked(ResourceKind.Voice, saved.absolutePath, "语音消息"))
+            } else {
+                callback(ResourcePickResult.Failed)
+            }
+        }
+    }
+    val available = remember(context) {
+        runCatching {
+            Intent(MediaStore.Audio.Media.RECORD_SOUND_ACTION)
+                .resolveActivity(context.packageManager) != null
+        }.getOrDefault(false)
+    }
+    return remember(launcher, available) {
+        object : PlatformVoiceRecorder {
+            override val isAvailable: Boolean = available
+
+            override fun record(onResult: (ResourcePickResult) -> Unit) {
+                if (!available) {
+                    onResult(ResourcePickResult.Failed)
+                    return
+                }
+                pending.value = onResult
+                runCatching {
+                    launcher.launch(Intent(MediaStore.Audio.Media.RECORD_SOUND_ACTION))
+                }.onFailure {
+                    pending.value = null
+                    onResult(ResourcePickResult.Failed)
+                }
+            }
+        }
+    }
+}
+
 private const val AvatarFileName = "avatar.jpg"
 private const val CoverFileName = "cover.jpg"
 private const val BadgeFileName = "badge.jpg"
@@ -305,6 +358,28 @@ private fun resourceDisplayName(context: Context, uri: android.net.Uri, kind: Re
     }
     return name?.takeIf { it.isNotBlank() } ?: "${kind.label}资源"
 }
+
+private suspend fun importRecordedAudio(context: Context, uri: android.net.Uri): File? =
+    withContext(Dispatchers.IO) {
+        runCatching {
+            val mime = context.contentResolver.getType(uri).orEmpty()
+            val extension = when {
+                mime.contains("mpeg") -> "mp3"
+                mime.contains("mp4") || mime.contains("m4a") -> "m4a"
+                mime.contains("3gpp") -> "3gp"
+                mime.contains("ogg") -> "ogg"
+                else -> "audio"
+            }
+            val destination = File(
+                context.filesDir,
+                "resources/voice_${System.currentTimeMillis()}.$extension",
+            ).also { it.parentFile?.mkdirs() }
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                destination.outputStream().use { output -> input.copyTo(output) }
+            } ?: return@runCatching null
+            destination
+        }.getOrNull()
+    }
 
 private fun profileImageFile(context: Context, name: String): File =
     File(context.filesDir, "profile/$name").also { it.parentFile?.mkdirs() }

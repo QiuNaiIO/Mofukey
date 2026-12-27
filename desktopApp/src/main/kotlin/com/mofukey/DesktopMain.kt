@@ -20,6 +20,7 @@ fun main() = application {
         val images = remember { DesktopPlatformImages() }
         val imagePicker = remember { DesktopProfileImagePicker() }
         val resourcePicker = remember { DesktopResourcePicker() }
+        val voiceRecorder = remember { DesktopVoiceRecorder() }
         val crypto = remember { DesktopCrypto() }
         val tilt = remember { DesktopTilt() }
         val appInfo = remember { DesktopAppInfo() }
@@ -28,6 +29,7 @@ fun main() = application {
             LocalPlatformImages provides images,
             LocalProfileImagePicker provides imagePicker,
             LocalPlatformResourcePicker provides resourcePicker,
+            LocalPlatformVoiceRecorder provides voiceRecorder,
             LocalPlatformCrypto provides crypto,
             LocalPlatformTilt provides tilt,
             LocalPlatformAppInfo provides appInfo,

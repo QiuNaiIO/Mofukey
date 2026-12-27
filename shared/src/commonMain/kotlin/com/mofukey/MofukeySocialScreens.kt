@@ -180,6 +180,7 @@ internal fun UserProfileScreen(
     userId: String,
     state: MofukeyAppState,
     onOpenChat: (String) -> Unit,
+    onOpenPost: (String) -> Unit,
     onMessage: (String) -> Unit,
 ) {
     val profile = state.profile.profile
@@ -371,15 +372,8 @@ internal fun UserProfileScreen(
                 ) {
                     UserStat("动态", posts.size.toString())
                     UserStat("粉丝", user.followers.toString())
-                    UserStat(
-                        "等级",
-                        "LV${MofukeyLevels.levelFor(user.experience)}",
-                    )
                 }
             }
-        }
-        item {
-            UserLevelCard(experience = user.experience)
         }
         if (posts.isEmpty()) {
             item {
@@ -395,6 +389,7 @@ internal fun UserProfileScreen(
                     socialState = social,
                     profileState = state.profile,
                     onOpenProfile = { },
+                    onOpenPost = { onOpenPost(posts[index].id) },
                     onMessage = onMessage,
                 )
             }
@@ -477,6 +472,113 @@ internal fun UserLevelCard(experience: Int) {
                 style = MochiTheme.textStyles.footnote,
                 color = MochiTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+@Composable
+internal fun InteractionListScreen(
+    kindKey: String,
+    onMessage: (String) -> Unit,
+) {
+    val kind = InteractionKind.entries.firstOrNull { it.key == kindKey }
+    MochiLazyCompactTitleScaffold(
+        title = kind?.title ?: "互动消息",
+        navigationIcon = { MochiBackButton() },
+        contentSpacing = 16.dp,
+    ) {
+        if (kind == null) {
+            item {
+                MochiEmptyState(
+                    title = "没有这条互动",
+                    message = "返回消息页重新选择。",
+                )
+            }
+        } else {
+            item {
+                MochiListSection(header = kind.title) {
+                    kind.lines.forEachIndexed { index, line ->
+                        MochiListRow(
+                            title = line,
+                            subtitle = if (index == 0) "刚刚" else "今天",
+                            leading = {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(MochiTheme.colorScheme.primaryContainer),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    MochiLucideIcon(
+                                        kind.icon,
+                                        size = 20.dp,
+                                        tint = MochiTheme.colorScheme.onPrimaryContainer,
+                                    )
+                                }
+                            },
+                            onClick = { onMessage("已查看互动消息") },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PostDetailScreen(
+    postId: String,
+    state: MofukeyAppState,
+    onOpenProfile: (String) -> Unit,
+    onMessage: (String) -> Unit,
+) {
+    val post = state.social
+        .allPosts(state.profile.profile, state.profile.avatarPath)
+        .firstOrNull { it.id == postId }
+
+    MochiLazyCompactTitleScaffold(
+        title = "动态详情",
+        navigationIcon = { MochiBackButton() },
+        contentSpacing = 14.dp,
+    ) {
+        if (post == null) {
+            item {
+                MochiEmptyState(
+                    title = "动态不存在",
+                    message = "这条动态可能已经被隐藏。",
+                )
+            }
+        } else {
+            item {
+                PostCard(
+                    post = post,
+                    socialState = state.social,
+                    profileState = state.profile,
+                    onOpenProfile = onOpenProfile,
+                    onMessage = onMessage,
+                )
+            }
+            val comments = state.social.commentsFor(postId)
+            item {
+                MochiListSection(header = "回复") {
+                    if (comments.isEmpty()) {
+                        MochiListRow(
+                            title = "还没有回复",
+                            subtitle = "点击动态下方的回复图标，写下第一条回复。",
+                            leading = { MochiLucideIcon("message-circle") },
+                        )
+                    } else {
+                        comments.forEach { comment ->
+                            MochiListRow(
+                                title = comment.authorName,
+                                subtitle = comment.text,
+                                value = comment.timeLabel,
+                                leading = { MochiLucideIcon("message-circle") },
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

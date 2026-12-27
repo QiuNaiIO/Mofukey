@@ -52,24 +52,35 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
 import ui.feice.mochi.basic.MochiBadge
 import ui.feice.mochi.basic.MochiBarGroup
 import ui.feice.mochi.basic.MochiBarGroupItem
 import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
 import ui.feice.mochi.basic.MochiEmptyState
+import ui.feice.mochi.basic.MochiFloatingActionButton
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiIconDropdown
 import ui.feice.mochi.basic.MochiItem
 import ui.feice.mochi.basic.MochiSearchBar
 import ui.feice.mochi.basic.MochiSegmentedControl
 import ui.feice.mochi.basic.MochiSegmentedDefaults
+import ui.feice.mochi.basic.MochiShareContact
+import ui.feice.mochi.basic.MochiSharePreview
+import ui.feice.mochi.basic.MochiShareSheet
+import ui.feice.mochi.basic.MochiShareTarget
 import ui.feice.mochi.basic.MochiTextField
 import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.mochiSheetBackdrop
+import ui.feice.mochi.basic.rememberMochiSheetState
+import ui.feice.mochi.effect.content.MochiRoomAxis
+import ui.feice.mochi.effect.content.MochiRoomVisibility
 import ui.feice.mochi.icons.MochiIconStyle
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.list.MochiListCard
@@ -93,6 +104,7 @@ internal fun HomeScreen(
     onCreatePost: () -> Unit,
     onOpenOfficialMessages: () -> Unit,
     onOpenProfile: (String) -> Unit,
+    onOpenPost: (String) -> Unit,
     onMessage: (String) -> Unit,
 ) {
     var searchOpen by rememberSaveable { mutableStateOf(false) }
@@ -100,27 +112,51 @@ internal fun HomeScreen(
     val profile = state.profile.profile
     val avatarPath = state.profile.avatarPath
     val experience = state.social.memory.experience
-    val visiblePosts = state.social.allPosts(profile, avatarPath, experience)
+    val visiblePosts = state.social.allPosts(profile, avatarPath, experience).filter { post ->
+        !searchOpen ||
+            query.isBlank() ||
+            post.text.contains(query, ignoreCase = true) ||
+            post.user.name.contains(query, ignoreCase = true) ||
+            post.user.title.orEmpty().contains(query, ignoreCase = true)
+    }
 
     Box(Modifier.fillMaxSize()) {
         RootPage(
             title = "主页",
             contentSpacing = 14.dp,
             actions = {
-                MochiBarGroup {
-                    MochiBarGroupItem(
-                        onClick = { searchOpen = true },
-                        navId = "home.search",
-                        contentKey = "search",
-                    ) {
-                        MochiLucideIcon("search", size = 22.dp, contentDescription = "搜索")
-                    }
-                    MochiBarGroupItem(
-                        onClick = onOpenOfficialMessages,
-                        navId = "home.official",
-                        contentKey = "offical-messages",
-                    ) {
-                        MochiLucideIcon("bell", size = 22.dp, contentDescription = "官方消息")
+                MochiRoomVisibility(
+                    visible = searchOpen,
+                    axis = MochiRoomAxis.Horizontal,
+                ) {
+                    MochiSearchBar(
+                        query = query,
+                        onQueryChange = { query = it },
+                        modifier = Modifier.width(210.dp),
+                        placeholder = "搜索动态、用户或 ID",
+                        height = 44.dp,
+                        onCancel = {
+                            searchOpen = false
+                            query = ""
+                        },
+                    )
+                }
+                if (!searchOpen) {
+                    MochiBarGroup {
+                        MochiBarGroupItem(
+                            onClick = { searchOpen = true },
+                            navId = "home.search",
+                            contentKey = "search",
+                        ) {
+                            MochiLucideIcon("search", size = 22.dp, contentDescription = "搜索")
+                        }
+                        MochiBarGroupItem(
+                            onClick = onOpenOfficialMessages,
+                            navId = "home.official",
+                            contentKey = "offical-messages",
+                        ) {
+                            MochiLucideIcon("bell", size = 22.dp, contentDescription = "官方消息")
+                        }
                     }
                 }
             },
@@ -143,6 +179,7 @@ internal fun HomeScreen(
                         socialState = state.social,
                         profileState = state.profile,
                         onOpenProfile = onOpenProfile,
+                        onOpenPost = { onOpenPost(visiblePosts[index].id) },
                         onMessage = onMessage,
                     )
                 }
@@ -150,101 +187,22 @@ internal fun HomeScreen(
         }
 
         val tabInset = TabBarInset.current
-        Box(
+        MochiFloatingActionButton(
+            onClick = onCreatePost,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 20.dp, bottom = tabInset + 10.dp)
-                .zIndex(2f)
-                .size(60.dp)
-                .clip(CircleShape)
-                .background(MochiTheme.colorScheme.primary)
-                .clickable(onClick = onCreatePost),
-            contentAlignment = Alignment.Center,
+                .padding(end = 20.dp, bottom = tabInset + 32.dp)
+                .zIndex(2f),
+            size = 60.dp,
+            colors = MochiButtonDefaults.colors(MochiButtonStyle.Tonal),
         ) {
             MochiLucideIcon(
                 "plus",
                 size = 28.dp,
-                tint = MochiTheme.colorScheme.onPrimary,
                 contentDescription = "发布动态",
             )
         }
 
-        SearchPopup(
-            visible = searchOpen,
-            onClose = {
-                searchOpen = false
-                query = ""
-            },
-            searchBar = {
-                MochiSearchBar(
-                    query = query,
-                    onQueryChange = { query = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = "搜索动态、用户或 ID",
-                    height = 44.dp,
-                    onCancel = {
-                        searchOpen = false
-                        query = ""
-                    },
-                )
-            },
-        ) {
-            val keyword = query.trim()
-            if (keyword.isBlank()) {
-                Text(
-                    text = "输入关键词，搜索用户和动态。",
-                    style = MochiTheme.textStyles.subhead,
-                    color = MochiTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
-                )
-            } else {
-                val users = SampleUsers.filter {
-                    it.name.contains(keyword, ignoreCase = true) ||
-                        it.handle.contains(keyword, ignoreCase = true) ||
-                        it.title.orEmpty().contains(keyword, ignoreCase = true)
-                }
-                val posts = visiblePosts.filter {
-                    it.text.contains(keyword, ignoreCase = true) ||
-                        it.user.name.contains(keyword, ignoreCase = true) ||
-                        it.user.handle.contains(keyword, ignoreCase = true)
-                }
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 380.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (users.isNotEmpty()) {
-                        SearchSectionLabel("用户")
-                        users.take(5).forEach { user ->
-                            SearchUserRow(
-                                user = user,
-                                onClick = {
-                                    searchOpen = false
-                                    query = ""
-                                    onOpenProfile(user.id)
-                                },
-                            )
-                        }
-                    }
-                    if (posts.isNotEmpty()) {
-                        SearchSectionLabel("动态")
-                        posts.take(6).forEach { post ->
-                            SearchPostRow(post = post)
-                        }
-                    }
-                    if (users.isEmpty() && posts.isEmpty()) {
-                        Text(
-                            text = "没有找到相关内容。",
-                            style = MochiTheme.textStyles.subhead,
-                            color = MochiTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -509,14 +467,19 @@ internal fun PostCard(
     socialState: MofukeySocialState,
     profileState: MofukeyProfileState,
     onOpenProfile: (String) -> Unit,
+    onOpenPost: (() -> Unit)? = null,
     onMessage: (String) -> Unit,
 ) {
     var commentsOpen by rememberSaveable(post.id) { mutableStateOf(false) }
     var commentDraft by rememberSaveable(post.id) { mutableStateOf("") }
     var menuOpen by remember { mutableStateOf(false) }
+    var repostOpen by remember { mutableStateOf(false) }
+    var repostText by remember { mutableStateOf("") }
+    val shareSheet = rememberMochiSheetState()
     val followed = post.user.id in socialState.followedUsers
     val liked = post.id in socialState.memory.likedPosts
     val reposted = post.id in socialState.memory.repostedPosts
+    val repostComment = socialState.repostComment(post.id)
     val localComments = socialState.commentsFor(post.id)
     val totalComments = post.comments + localComments.size
     val clipboard = LocalClipboardManager.current
@@ -558,10 +521,69 @@ internal fun PostCard(
             ),
         )
     }
+    val shareContacts = SampleUsers
+        .filter { it.id !in socialState.memory.blockedUsers }
+        .map { user ->
+            MochiShareContact(
+                id = user.id,
+                name = user.name,
+                channelLabel = "私信",
+                avatar = { SocialAvatar(user = user, size = 56.dp) },
+                onClick = {
+                    socialState.sendChatMessage(
+                        userId = user.id,
+                        text = "分享了一条 ${post.user.name} 的动态：\n${post.text}",
+                    )
+                    shareSheet.hide()
+                    onMessage("已分享给 ${user.name}")
+                },
+            )
+        }
+        .toImmutableList()
+    val shareTargets = persistentListOf(
+        MochiShareTarget(
+            id = "copy",
+            label = "复制内容",
+            icon = {
+                ShareTargetTile(icon = "copy")
+            },
+            onClick = {
+                clipboard.setText(
+                    AnnotatedString("${post.user.name} 的动态：\n${post.text}\n\n来自 Mofukey"),
+                )
+                shareSheet.hide()
+                onMessage("动态内容已复制")
+            },
+        ),
+        MochiShareTarget(
+            id = "repost",
+            label = "转帖",
+            icon = {
+                ShareTargetTile(icon = "repeat-2")
+            },
+            onClick = {
+                shareSheet.hide()
+                repostText = repostComment
+                repostOpen = true
+            },
+        ),
+    )
+    val sharePreview = MochiSharePreview(
+        title = post.user.name,
+        subtitle = post.text.lineSequence().firstOrNull().orEmpty().take(48),
+        thumbnail = { SocialAvatar(user = post.user, size = 48.dp) },
+    )
+    val openPostModifier = if (onOpenPost != null) {
+        Modifier.clickable(onClick = onOpenPost)
+    } else {
+        Modifier
+    }
 
     MochiListCard(
         showDividers = false,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .mochiSheetBackdrop(shareSheet),
     ) {
         Column(
             modifier = Modifier
@@ -623,7 +645,29 @@ internal fun PostCard(
                 }
             }
 
-            MarkdownText(text = post.text, modifier = Modifier.fillMaxWidth())
+            if (reposted && repostComment.isNotBlank()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(MochiRoundedRectangle(12.dp))
+                        .background(MochiTheme.colorScheme.primaryContainer)
+                        .then(openPostModifier)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = "我的转帖：$repostComment",
+                        style = MochiTheme.textStyles.footnote,
+                        color = MochiTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+
+            MarkdownText(
+                text = post.text,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(openPostModifier),
+            )
 
             when {
                 post.videoKey != null -> {
@@ -631,7 +675,8 @@ internal fun PostCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(16f / 9f)
-                            .clip(MochiRoundedRectangle(20.dp)),
+                            .clip(MochiRoundedRectangle(20.dp))
+                            .then(openPostModifier),
                     ) {
                         MofukeyImage(
                             key = post.videoKey,
@@ -682,7 +727,8 @@ internal fun PostCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(16f / 10f)
-                            .clip(MochiRoundedRectangle(20.dp)),
+                            .clip(MochiRoundedRectangle(20.dp))
+                            .then(openPostModifier),
                     )
                 }
             }
@@ -704,8 +750,8 @@ internal fun PostCard(
                     count = post.shares + if (reposted) 1 else 0,
                     active = reposted,
                     onClick = {
-                        val now = socialState.toggleRepost(post.id)
-                        onMessage(if (now) "已转帖" else "已取消转帖")
+                        repostText = repostComment
+                        repostOpen = true
                     },
                 )
                 PostAction(
@@ -722,12 +768,7 @@ internal fun PostCard(
                 PostAction(
                     icon = "share-2",
                     label = "分享",
-                    onClick = {
-                        clipboard.setText(
-                            AnnotatedString("${post.user.name} 的动态：\n${post.text}\n\n来自 Mofukey"),
-                        )
-                        onMessage("动态内容已复制，可以直接粘贴分享")
-                    },
+                    onClick = { shareSheet.show() },
                 )
             }
         }
@@ -787,6 +828,92 @@ internal fun PostCard(
             )
         }
     }
+
+    val repostActions = buildList {
+        add(MochiDialogAction("取消", MochiDialogActionRole.Cancel))
+        if (reposted) {
+            add(
+                MochiDialogAction("取消转帖", MochiDialogActionRole.Destructive) {
+                    socialState.cancelRepost(post.id)
+                    repostOpen = false
+                    onMessage("已取消转帖")
+                },
+            )
+        }
+        add(
+            MochiDialogAction(
+                if (reposted) "更新转帖" else "转帖",
+                MochiDialogActionRole.Primary,
+            ) {
+                socialState.repost(post.id, repostText)
+                repostOpen = false
+                onMessage(if (repostText.isBlank()) "已转帖" else "已转帖并写下想说的话")
+            },
+        )
+    }.toImmutableList()
+
+    MochiDialog(
+        visible = repostOpen,
+        onDismissRequest = { repostOpen = false },
+        title = "转帖",
+        actions = repostActions,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SocialAvatar(user = post.user, size = 38.dp)
+                Spacer(Modifier.width(8.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = post.user.name,
+                        style = MochiTheme.textStyles.navTitle.prominent(),
+                        color = MochiTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = post.text.replace("\n", " ").take(72),
+                        style = MochiTheme.textStyles.footnote,
+                        color = MochiTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            MochiTextField(
+                value = repostText,
+                onValueChange = { if (it.length <= 200) repostText = it },
+                placeholder = "说点什么吧，也可以不写",
+                maxLength = 200,
+                singleLine = false,
+                maxLines = 4,
+            )
+        }
+    }
+
+    MochiShareSheet(
+        state = shareSheet,
+        preview = sharePreview,
+        contacts = shareContacts,
+        targets = shareTargets,
+    )
+}
+
+@Composable
+private fun ShareTargetTile(icon: String) {
+    Box(
+        modifier = Modifier
+            .size(54.dp)
+            .clip(MochiRoundedRectangle(12.dp))
+            .background(MochiTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        MochiLucideIcon(
+            icon,
+            size = 24.dp,
+            tint = MochiTheme.colorScheme.onPrimaryContainer,
+        )
+    }
 }
 
 @Composable
@@ -810,14 +937,8 @@ private fun PostAction(
             name = icon,
             style = if (active) MochiIconStyle.Filled else MochiIconStyle.Outline,
             tint = tint,
-            size = 18.dp,
-        )
-        Spacer(Modifier.width(3.dp))
-        Text(
-            text = label,
-            style = MochiTheme.textStyles.footnote,
-            color = tint,
-            maxLines = 1,
+            size = 20.dp,
+            contentDescription = label,
         )
         if (count != null && count > 0) {
             Spacer(Modifier.width(3.dp))
@@ -839,7 +960,13 @@ internal fun CirclesScreen(
 ) {
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
-    val visibleBoards = Boards.filter {
+    var sortMode by rememberSaveable { mutableIntStateOf(0) }
+    val sortedBoards = if (sortMode == 1) {
+        Boards.sortedByDescending { it.updatedAt }
+    } else {
+        Boards
+    }
+    val visibleBoards = sortedBoards.filter {
         query.isBlank() ||
             it.name.contains(query, ignoreCase = true) ||
             it.description.contains(query, ignoreCase = true)
@@ -850,17 +977,44 @@ internal fun CirclesScreen(
             title = "圈子",
             contentSpacing = 16.dp,
             actions = {
-                MochiBarGroup {
-                    MochiBarGroupItem(
-                        onClick = { searchOpen = true },
-                        navId = "circles.search",
-                        contentKey = "search",
-                    ) {
-                        MochiLucideIcon("search", size = 22.dp, contentDescription = "搜索圈子")
+                MochiRoomVisibility(
+                    visible = searchOpen,
+                    axis = MochiRoomAxis.Horizontal,
+                ) {
+                    MochiSearchBar(
+                        query = query,
+                        onQueryChange = { query = it },
+                        modifier = Modifier.width(210.dp),
+                        placeholder = "搜索圈子",
+                        height = 44.dp,
+                        onCancel = {
+                            searchOpen = false
+                            query = ""
+                        },
+                    )
+                }
+                if (!searchOpen) {
+                    MochiBarGroup {
+                        MochiBarGroupItem(
+                            onClick = { searchOpen = true },
+                            navId = "circles.search",
+                            contentKey = "search",
+                        ) {
+                            MochiLucideIcon("search", size = 22.dp, contentDescription = "搜索圈子")
+                        }
                     }
                 }
             },
         ) {
+            item {
+                MochiSegmentedControl(
+                    selectedIndex = sortMode,
+                    onSelect = { sortMode = it },
+                    items = persistentListOf("默认", "最新"),
+                    modifier = Modifier.fillMaxWidth(),
+                    behavior = MochiSegmentedDefaults.behavior(height = 34.dp),
+                )
+            }
             if (visibleBoards.isEmpty()) {
                 item {
                     MochiEmptyState(
@@ -878,99 +1032,6 @@ internal fun CirclesScreen(
             }
         }
 
-        SearchPopup(
-            visible = searchOpen,
-            onClose = {
-                searchOpen = false
-                query = ""
-            },
-            searchBar = {
-                MochiSearchBar(
-                    query = query,
-                    onQueryChange = { query = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = "搜索圈子",
-                    height = 44.dp,
-                    onCancel = {
-                        searchOpen = false
-                        query = ""
-                    },
-                )
-            },
-        ) {
-            val keyword = query.trim()
-            if (keyword.isBlank()) {
-                Text(
-                    text = "输入圈子名称或简介。",
-                    style = MochiTheme.textStyles.subhead,
-                    color = MochiTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
-                )
-            } else {
-                val matches = Boards.filter {
-                    it.name.contains(keyword, ignoreCase = true) ||
-                        it.description.contains(keyword, ignoreCase = true)
-                }
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 380.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    matches.forEach { board ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(MochiRoundedRectangle(14.dp))
-                                .clickable {
-                                    searchOpen = false
-                                    query = ""
-                                    onOpenBoard(board.id)
-                                }
-                                .padding(horizontal = 6.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(MochiRoundedRectangle(12.dp)),
-                            ) {
-                                MofukeyImage(
-                                    key = board.imageKey,
-                                    contentDescription = board.name,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            }
-                            Spacer(Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = board.name,
-                                    style = MochiTheme.textStyles.navTitle.prominent(),
-                                    color = MochiTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    text = board.description,
-                                    style = MochiTheme.textStyles.footnote,
-                                    color = MochiTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-                    if (matches.isEmpty()) {
-                        Text(
-                            text = "没有找到相关圈子。",
-                            style = MochiTheme.textStyles.subhead,
-                            color = MochiTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -1046,6 +1107,7 @@ internal fun BoardDetailScreen(
     state: MofukeyAppState,
     onOpenComposer: () -> Unit,
     onOpenProfile: (String) -> Unit,
+    onOpenPost: (String) -> Unit,
     onMessage: (String) -> Unit,
 ) {
     val board = Boards.firstOrNull { it.id == boardId }
@@ -1165,6 +1227,7 @@ internal fun BoardDetailScreen(
                     socialState = state.social,
                     profileState = state.profile,
                     onOpenProfile = onOpenProfile,
+                    onOpenPost = { onOpenPost(posts[index].id) },
                     onMessage = onMessage,
                 )
             }
@@ -1172,8 +1235,14 @@ internal fun BoardDetailScreen(
     }
 }
 
-private enum class InteractionKind(val title: String, val icon: String, val lines: List<String>) {
+internal enum class InteractionKind(
+    val key: String,
+    val title: String,
+    val icon: String,
+    val lines: List<String>,
+) {
     Mentions(
+        key = "mentions",
         title = "@我的",
         icon = "at-sign",
         lines = listOf(
@@ -1182,6 +1251,7 @@ private enum class InteractionKind(val title: String, val icon: String, val line
         ),
     ),
     Comments(
+        key = "comments",
         title = "评论",
         icon = "message-circle",
         lines = listOf(
@@ -1190,6 +1260,7 @@ private enum class InteractionKind(val title: String, val icon: String, val line
         ),
     ),
     Likes(
+        key = "likes",
         title = "赞",
         icon = "thumbs-up",
         lines = listOf(
@@ -1205,10 +1276,10 @@ internal fun MessagesScreen(
     state: MofukeyAppState,
     onMessage: (String) -> Unit,
     onOpenChat: (String) -> Unit,
+    onOpenInteraction: (String) -> Unit,
 ) {
     var segment by rememberSaveable { mutableIntStateOf(0) }
     var chatQuery by rememberSaveable { mutableStateOf("") }
-    var interaction by remember { mutableStateOf<InteractionKind?>(null) }
     val notices = state.social.notices()
     val conversations = state.social.visibleConversations().filter { conversation ->
         chatQuery.isBlank() ||
@@ -1320,7 +1391,7 @@ internal fun MessagesScreen(
                                     }
                                 },
                                 chevron = true,
-                                onClick = { interaction = kind },
+                                onClick = { onOpenInteraction(kind.key) },
                             )
                         }
                     }
@@ -1371,21 +1442,4 @@ internal fun MessagesScreen(
         }
     }
 
-    val activeInteraction = interaction
-    MochiDialog(
-        visible = activeInteraction != null,
-        onDismissRequest = { interaction = null },
-        title = activeInteraction?.title ?: "",
-        actions = persistentListOf(
-            MochiDialogAction("关闭", MochiDialogActionRole.Cancel),
-        ),
-    ) {
-        activeInteraction?.lines?.forEach { line ->
-            Text(
-                text = "•  $line",
-                style = MochiTheme.textStyles.body,
-                color = MochiTheme.colorScheme.onSurface,
-            )
-        }
-    }
 }

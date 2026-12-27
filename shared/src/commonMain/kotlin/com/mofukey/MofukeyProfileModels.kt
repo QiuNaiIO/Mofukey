@@ -122,6 +122,8 @@ data class ChatMessage(
     val outgoing: Boolean = false,
     val timeLabel: String = "刚刚",
     val attachments: List<ChatAttachment> = emptyList(),
+    val replyToSender: String? = null,
+    val replyToText: String? = null,
 )
 
 object MofukeyLevels {
@@ -160,6 +162,7 @@ data class SocialMemory(
     val uninterestedPosts: Set<String> = emptySet(),
     val likedPosts: Set<String> = emptySet(),
     val repostedPosts: Set<String> = emptySet(),
+    val repostComments: Map<String, String> = emptyMap(),
     val chatMessages: Map<String, List<ChatMessage>> = emptyMap(),
     val chatSequence: Int = 0,
     val postSequence: Int = 0,

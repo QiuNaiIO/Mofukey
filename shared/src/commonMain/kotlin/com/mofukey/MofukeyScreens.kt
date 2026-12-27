@@ -39,10 +39,13 @@ import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
+import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.MochiSwitch
+import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiAvatarButton
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.icons.MochiLucideIcon
+import ui.feice.mochi.icons.MochiIconStyle
 import ui.feice.mochi.list.MochiListCard
 import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.list.MochiListLeadingStyle
@@ -80,10 +83,12 @@ internal fun MeScreen(
     onOpenMembership: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAbout: () -> Unit,
+    onLogout: () -> Unit,
 ) {
     val avatar = rememberProfileImage(profileState.avatarPath)
     val cover = rememberProfileImage(profileState.coverPath)
     val profile = profileState.profile
+    var confirmLogout by remember { mutableStateOf(false) }
 
     RootPage(title = "我的", contentSpacing = 18.dp) {
         item {
@@ -159,9 +164,28 @@ internal fun MeScreen(
                     chevron = true,
                     onClick = onOpenAbout,
                 )
+                MochiListRow(
+                    title = "退出登录",
+                    destructive = true,
+                    onClick = { confirmLogout = true },
+                )
             }
         }
     }
+
+    MochiDialog(
+        visible = confirmLogout,
+        onDismissRequest = { confirmLogout = false },
+        title = "退出当前账号？",
+        message = "本机的主题、资料和社交记忆会保留，下一次登录继续使用。",
+        actions = persistentListOf(
+            MochiDialogAction("取消", MochiDialogActionRole.Cancel),
+            MochiDialogAction("退出登录", MochiDialogActionRole.Destructive) {
+                confirmLogout = false
+                onLogout()
+            },
+        ),
+    )
 }
 
 @Composable
@@ -713,6 +737,18 @@ internal fun ThemeScreen(
                     },
                 )
                 MochiListRow(
+                    title = "紧凑布局",
+                    subtitle = "降低标签栏高度和每项宽度",
+                    trailing = {
+                        MochiSwitch(
+                            checked = settings.tabCompact,
+                            onCheckedChange = { enabled ->
+                                settingsState.update { it.copy(tabCompact = enabled) }
+                            },
+                        )
+                    },
+                )
+                MochiListRow(
                     title = "宽屏自动切换侧栏",
                     subtitle = "宽度达到中等屏幕时改用侧栏",
                     trailing = {
@@ -770,6 +806,68 @@ internal fun ThemeScreen(
                                 settingsState.update { it.copy(tabMotionEnabled = enabled) }
                             },
                         )
+                    },
+                )
+            }
+        }
+        item {
+            MochiListSection(
+                header = "标签顺序",
+                footer = "使用上下按钮调整导航项顺序，布局会立即保存并生效。",
+            ) {
+                normalizedTabOrder(settings.tabOrder).mapNotNull { key ->
+                    MofukeyTab.entries.firstOrNull { it.key == key }
+                }.forEachIndexed { index, tab ->
+                    MochiListRow(
+                        title = tab.label,
+                        leading = {
+                            MochiLucideIcon(
+                                tab.icon,
+                                style = if (index == 0) MochiIconStyle.Filled else MochiIconStyle.Outline,
+                            )
+                        },
+                        trailing = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                MochiIconButton(
+                                    onClick = {
+                                        val order = normalizedTabOrder(settings.tabOrder).toMutableList()
+                                        if (index > 0) {
+                                            val item = order.removeAt(index)
+                                            order.add(index - 1, item)
+                                            settingsState.update { it.copy(tabOrder = order) }
+                                        }
+                                    },
+                                    enabled = index > 0,
+                                    style = MochiButtonStyle.Text,
+                                    size = 36.dp,
+                                ) {
+                                    MochiLucideIcon("arrow-up", size = 18.dp, contentDescription = "上移")
+                                }
+                                MochiIconButton(
+                                    onClick = {
+                                        val order = normalizedTabOrder(settings.tabOrder).toMutableList()
+                                        if (index < order.lastIndex) {
+                                            val item = order.removeAt(index)
+                                            order.add(index + 1, item)
+                                            settingsState.update { it.copy(tabOrder = order) }
+                                        }
+                                    },
+                                    enabled = index < MofukeyTab.entries.lastIndex,
+                                    style = MochiButtonStyle.Text,
+                                    size = 36.dp,
+                                ) {
+                                    MochiLucideIcon("arrow-down", size = 18.dp, contentDescription = "下移")
+                                }
+                            }
+                        },
+                    )
+                }
+                MochiListRow(
+                    title = "恢复默认顺序",
+                    leading = { MochiLucideIcon("rotate-ccw") },
+                    onClick = {
+                        settingsState.update { it.copy(tabOrder = defaultTabOrder()) }
+                        onMessage("已恢复默认标签顺序")
                     },
                 )
             }
@@ -882,7 +980,7 @@ internal fun AboutScreen() {
                 MochiListRow(
                     title = "GitHub",
                     subtitle = "QiuNaiIO",
-                    leading = { MochiLucideIcon("github") },
+                    leading = { MochiLucideIcon("link") },
                     chevron = true,
                     onClick = { open("https://github.com/QiuNaiIO") },
                 )

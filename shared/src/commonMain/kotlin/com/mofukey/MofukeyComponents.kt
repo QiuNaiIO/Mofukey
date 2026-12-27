@@ -192,7 +192,6 @@ internal fun MofukeyLogo(
         modifier = modifier
             .size(size)
             .clip(MochiRoundedRectangle(size * 0.26f))
-            .background(MochiTheme.colorScheme.primary)
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
@@ -201,16 +200,21 @@ internal fun MofukeyLogo(
                 bitmap = logoImage,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(size * 0.08f),
+                modifier = Modifier.fillMaxSize(),
             )
         } else {
-            Text(
-                text = "M",
-                style = MochiTheme.textStyles.headlineLarge.prominent(),
-                color = MochiTheme.colorScheme.onPrimary,
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MochiTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "M",
+                    style = MochiTheme.textStyles.headlineLarge.prominent(),
+                    color = MochiTheme.colorScheme.onPrimary,
+                )
+            }
         }
     }
 }

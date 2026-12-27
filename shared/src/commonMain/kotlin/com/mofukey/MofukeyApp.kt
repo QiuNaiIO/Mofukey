@@ -13,6 +13,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
 import ui.feice.mochi.basic.MochiTabBarDefaults
 import ui.feice.mochi.basic.MochiTabItem
@@ -41,6 +42,8 @@ private const val ProfileEditRoute = "me/profile/edit"
 private const val AboutRoute = "me/about"
 private const val MembershipRoute = "me/membership"
 private const val OfficialMessagesRoute = "messages/official"
+private const val InteractionPrefix = "interactions/"
+private const val PostPrefix = "post/"
 private const val ComposeRoute = "compose"
 private const val BoardPrefix = "board/"
 private const val BoardComposePrefix = "compose/"
@@ -57,6 +60,12 @@ fun MofukeyApp() {
 
     MochiTheme(controller = state.settings.controller, materials = materials) {
         val toast = rememberMochiToastState()
+        val toastColors = ui.feice.mochi.basic.MochiToastDefaults.colors(
+            container = MochiTheme.colorScheme.primaryContainer,
+            content = MochiTheme.colorScheme.onPrimaryContainer,
+            secondary = MochiTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.84f),
+            glow = MochiTheme.colorScheme.primary.copy(alpha = 0.32f),
+        )
         ProvideMochiOverscroll {
             when (state.stage) {
                 AppStage.Splash -> MofukeySplashScreen(onFinished = state::finishSplash)
@@ -67,7 +76,7 @@ fun MofukeyApp() {
 
                 AppStage.Main -> MofukeyMain(state = state, toast = toast)
             }
-            MochiToastHost(toast)
+            MochiToastHost(state = toast, colors = toastColors)
         }
     }
 }
@@ -161,6 +170,7 @@ private fun MofukeyMain(
                     state = state,
                     onOpenComposer = { nav.push("$BoardComposePrefix$boardId") },
                     onOpenProfile = { nav.push("$UserPrefix$it") },
+                    onOpenPost = { nav.push("$PostPrefix$it") },
                     onMessage = { toast.show(it) },
                 )
             }
@@ -180,6 +190,25 @@ private fun MofukeyMain(
                     userId = userId,
                     state = state,
                     onOpenChat = { nav.push("$ChatPrefix$it") },
+                    onOpenPost = { nav.push("$PostPrefix$it") },
+                    onMessage = { toast.show(it) },
+                )
+            }
+
+            route.startsWith(PostPrefix) -> {
+                val postId = route.removePrefix(PostPrefix)
+                PostDetailScreen(
+                    postId = postId,
+                    state = state,
+                    onOpenProfile = { nav.push("$UserPrefix$it") },
+                    onMessage = { toast.show(it) },
+                )
+            }
+
+            route.startsWith(InteractionPrefix) -> {
+                val kind = route.removePrefix(InteractionPrefix)
+                InteractionListScreen(
+                    kindKey = kind,
                     onMessage = { toast.show(it) },
                 )
             }
@@ -193,22 +222,22 @@ private fun MofukeyTabs(
     onOpen: (String) -> Unit,
     onMessage: (String) -> Unit,
 ) {
-    val tabs = remember {
-        persistentListOf(
-            tabItem(label = "主页", icon = "house"),
-            tabItem(label = "圈子", icon = "users-round"),
-            tabItem(label = "消息", icon = "message-circle"),
-            tabItem(label = "我的", icon = "user-round"),
-        )
-    }
-
     val settings = state.settings.settings
+    val orderedTabs = remember(settings.tabOrder) {
+        normalizedTabOrder(settings.tabOrder).mapNotNull { key ->
+            MofukeyTab.entries.firstOrNull { it.key == key }
+        }
+    }
+    val tabs = remember(orderedTabs) {
+        orderedTabs.map { tabItem(label = it.label, icon = it.icon) }.toImmutableList()
+    }
     val labels = settings.tabLabelMode
-    val tabBehavior = remember(labels, settings.tabMotionEnabled) {
+    val tabBehavior = remember(labels, settings.tabMotionEnabled, settings.tabCompact) {
         val iconsOnly = labels == TabLabelMode.IconsOnly
+        val compact = settings.tabCompact
         MochiTabBarDefaults.behavior(
-            height = if (iconsOnly) 52.dp else 64.dp,
-            itemWidth = if (iconsOnly) 60.dp else 92.dp,
+            height = if (iconsOnly) 52.dp else if (compact) 56.dp else 64.dp,
+            itemWidth = if (iconsOnly) 60.dp else if (compact) 78.dp else 92.dp,
             gel = if (settings.tabMotionEnabled) 0.6f else 0f,
             fuseRadius = if (settings.tabMotionEnabled) 22.dp else 0.dp,
             showLabels = !iconsOnly,
@@ -239,28 +268,30 @@ private fun MofukeyTabs(
         railBehavior = railBehavior,
         railStyle = railStyle,
     ) { index ->
-        when (index) {
-            0 -> HomeScreen(
+        when (orderedTabs.getOrNull(index) ?: return@MochiTabScaffold) {
+            MofukeyTab.Home -> HomeScreen(
                 state = state,
                 onCreatePost = { onOpen(ComposeRoute) },
                 onOpenOfficialMessages = { onOpen(OfficialMessagesRoute) },
                 onOpenProfile = { onOpen("$UserPrefix$it") },
+                onOpenPost = { onOpen("$PostPrefix$it") },
                 onMessage = onMessage,
             )
 
-            1 -> CirclesScreen(
+            MofukeyTab.Circles -> CirclesScreen(
                 state = state,
                 onOpenBoard = { onOpen("$BoardPrefix$it") },
                 onMessage = onMessage,
             )
 
-            2 -> MessagesScreen(
+            MofukeyTab.Messages -> MessagesScreen(
                 state = state,
                 onMessage = onMessage,
                 onOpenChat = { onOpen("$ChatPrefix$it") },
+                onOpenInteraction = { onOpen("$InteractionPrefix$it") },
             )
 
-            else -> MeScreen(
+            MofukeyTab.Me -> MeScreen(
                 profileState = state.profile,
                 socialState = state.social,
                 authState = state.auth,
@@ -269,6 +300,7 @@ private fun MofukeyTabs(
                 onOpenMembership = { onOpen(MembershipRoute) },
                 onOpenSettings = { onOpen(SettingsRoute) },
                 onOpenAbout = { onOpen(AboutRoute) },
+                onLogout = state::logout,
             )
         }
     }

@@ -22,6 +22,7 @@ class MainActivity : ComponentActivity() {
             val images = remember { AndroidPlatformImages(context) }
             val imagePicker = rememberAndroidProfileImagePicker()
             val resourcePicker = rememberAndroidResourcePicker()
+            val voiceRecorder = rememberAndroidVoiceRecorder()
             val crypto = remember { AndroidCrypto() }
             val tilt = remember { AndroidTilt(context) }
             val appInfo = remember { AndroidAppInfo(context) }
@@ -30,6 +31,7 @@ class MainActivity : ComponentActivity() {
                 LocalPlatformImages provides images,
                 LocalProfileImagePicker provides imagePicker,
                 LocalPlatformResourcePicker provides resourcePicker,
+                LocalPlatformVoiceRecorder provides voiceRecorder,
                 LocalPlatformCrypto provides crypto,
                 LocalPlatformTilt provides tilt,
                 LocalPlatformAppInfo provides appInfo,
