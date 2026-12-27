@@ -271,6 +271,7 @@ private fun MofukeyTabs(
         when (orderedTabs.getOrNull(index) ?: return@MochiTabScaffold) {
             MofukeyTab.Home -> HomeScreen(
                 state = state,
+                isActive = tabState.selectedIndex == index,
                 onCreatePost = { onOpen(ComposeRoute) },
                 onOpenOfficialMessages = { onOpen(OfficialMessagesRoute) },
                 onOpenProfile = { onOpen("$UserPrefix$it") },
@@ -280,12 +281,14 @@ private fun MofukeyTabs(
 
             MofukeyTab.Circles -> CirclesScreen(
                 state = state,
+                isActive = tabState.selectedIndex == index,
                 onOpenBoard = { onOpen("$BoardPrefix$it") },
                 onMessage = onMessage,
             )
 
             MofukeyTab.Messages -> MessagesScreen(
                 state = state,
+                isActive = tabState.selectedIndex == index,
                 onMessage = onMessage,
                 onOpenChat = { onOpen("$ChatPrefix$it") },
                 onOpenInteraction = { onOpen("$InteractionPrefix$it") },

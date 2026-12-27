@@ -31,7 +31,7 @@ enum class MofukeyTab(
     val icon: String,
 ) {
     Home("home", "主页", "house"),
-    Circles("circles", "圈子", "users"),
+    Circles("circles", "圈子", "compass"),
     Messages("messages", "消息", "message-circle"),
     Me("me", "我的", "user"),
 }

@@ -32,6 +32,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -101,6 +102,7 @@ import ui.feice.mochi.theme.prominent
 @Composable
 internal fun HomeScreen(
     state: MofukeyAppState,
+    isActive: Boolean,
     onCreatePost: () -> Unit,
     onOpenOfficialMessages: () -> Unit,
     onOpenProfile: (String) -> Unit,
@@ -109,6 +111,12 @@ internal fun HomeScreen(
 ) {
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(isActive) {
+        if (!isActive) {
+            searchOpen = false
+            query = ""
+        }
+    }
     val profile = state.profile.profile
     val avatarPath = state.profile.avatarPath
     val experience = state.social.memory.experience
@@ -955,11 +963,18 @@ private fun PostAction(
 @Composable
 internal fun CirclesScreen(
     state: MofukeyAppState,
+    isActive: Boolean,
     onOpenBoard: (String) -> Unit,
     onMessage: (String) -> Unit,
 ) {
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(isActive) {
+        if (!isActive) {
+            searchOpen = false
+            query = ""
+        }
+    }
     var sortMode by rememberSaveable { mutableIntStateOf(0) }
     val sortedBoards = if (sortMode == 1) {
         Boards.sortedByDescending { it.updatedAt }
@@ -1274,12 +1289,18 @@ internal enum class InteractionKind(
 @Composable
 internal fun MessagesScreen(
     state: MofukeyAppState,
+    isActive: Boolean,
     onMessage: (String) -> Unit,
     onOpenChat: (String) -> Unit,
     onOpenInteraction: (String) -> Unit,
 ) {
     var segment by rememberSaveable { mutableIntStateOf(0) }
     var chatQuery by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(isActive) {
+        if (!isActive) {
+            chatQuery = ""
+        }
+    }
     val notices = state.social.notices()
     val conversations = state.social.visibleConversations().filter { conversation ->
         chatQuery.isBlank() ||

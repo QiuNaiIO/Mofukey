@@ -987,6 +987,31 @@ internal fun AboutScreen() {
             }
         }
         item {
+            MochiListSection(header = "贡献者") {
+                MochiListRow(
+                    title = "feice11 / 稽品飞车",
+                    subtitle = "Mochi Compose 作者与设计系统",
+                    leading = { MochiLucideIcon("palette") },
+                    chevron = true,
+                    onClick = { open("https://github.com/feice11") },
+                )
+                MochiListRow(
+                    title = "Mochi Compose Contributors",
+                    subtitle = "组件、文档、示例与社区维护",
+                    leading = { MochiLucideIcon("users") },
+                    chevron = true,
+                    onClick = { open("https://github.com/feice11/mochi-compose/graphs/contributors") },
+                )
+                MochiListRow(
+                    title = "Lucide Contributors",
+                    subtitle = "开源矢量图标",
+                    leading = { MochiLucideIcon("sparkles") },
+                    chevron = true,
+                    onClick = { open("https://github.com/lucide-icons/lucide/graphs/contributors") },
+                )
+            }
+        }
+        item {
             MochiListSection(header = "项目") {
                 MochiListRow(
                     title = "Mofukey 仓库",
