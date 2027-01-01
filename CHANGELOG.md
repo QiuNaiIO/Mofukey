@@ -2,6 +2,34 @@
 
 ![Mofukey 预览](https://raw.githubusercontent.com/QiuNaiIO/Mofukey/main/docs/release-preview.png)
 
+## v0.1.8 - 2027-01-01
+
+![Mofukey v0.1.8 四套主题与官方贡献者展示](https://raw.githubusercontent.com/QiuNaiIO/Mofukey/main/docs/release-preview.png)
+
+### Added
+
+- 接入 Mochi Compose 0.8.5 及其 M3、iOS、Nothing 外观模块，主题页严格使用组件库四套完整主题：
+  - Mochi
+  - Material 3
+  - iOS
+  - Nothing
+- 主题页使用官方 `MochiSelectFrame` + `MochiMiniature` 组合展示四套主题的实时小样。
+- 关于页贡献者互动改为 Mochi 官方示例 About 的同款实现：软麻薯物理、抓取、抛掷、碰撞、三颗串成团子、竹签摆动、长按查看介绍和倾斜摇晃；真实贡献者包含 QiuNaiIO 与 top-xiaoshi。
+
+### Changed
+
+- 删除自定义主题色、壁纸取色开关、色板算法、对比度、纯黑背景、独立玻璃参数、玻璃染色、顶栏边缘和图形/着色器覆盖项。
+- 主题配色、玻璃、列表、控件和顶栏完全由 `MochiLooks` 预设决定；仅保留跟随系统 / 浅色 / 深色设置。
+- Android 贡献者倾斜输入改为与官方示例一致的加速度计与屏幕方向换算。
+- Mochi Compose、Icons、Markdown、M3、iOS、Nothing 全部升级到 `0.8.5`。
+
+### Verified
+
+- `./gradlew :app:assembleDebug`：Android 构建成功。
+- `./gradlew -PdesktopOnly=true :desktopApp:test :desktopApp:createDistributable`：桌面测试与分发构建成功。
+- 7 项测试通过。
+- 桌面预览确认四套主题卡片正常展示，切换 iOS 后页面配色与控件样式同步变化；鸣谢区官方软麻薯卡片正常渲染。
+
 ## v0.1.7 - 2026-12-28
 
 ![Mofukey v0.1.7 贡献者预览](https://raw.githubusercontent.com/QiuNaiIO/Mofukey/main/docs/release-preview.png)

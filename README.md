@@ -12,11 +12,11 @@ Android、Windows、macOS 和 Linux 共用同一套 Compose 界面源码，各�
 - **发布动态**：选择圈子板块、编辑 Markdown、实时预览；有内容时退出会提供保存草稿 / 不保存 / 继续编辑；发布后出现在主页和对应板块。
 - **圈子**：顶部搜索圈子，切走标签时自动关闭并清空；进入圈子详情后，在圈子信息卡下方显示默认 / 最新排序；整张卡牌可点击进入；板块顶部显示信息和关注按钮。
 - **消息**：顶部「动态 / 消息」分段；动态只放用户追更，官方公告走主页右上角按钮的独立页面；消息页用联系人入口展示 @我的 / 评论 / 赞，点击进入独立互动页；常驻搜索和聊天列表。
-- **私信**：沿用 Mochi 0.8.1 的 `MochiMessageRow` / `MochiMessageBubble` 与 `MochiContextMenu`；显示双方头像、时间与已读状态；支持回复 / 复制、加号资源面板、图片 / 视频 / 文件，以及 Android 应用内 `MediaRecorder` 直接录音后发送。
+- **私信**：沿用 Mochi 0.8.5 的 `MochiMessageRow` / `MochiMessageBubble` 与 `MochiContextMenu`；显示双方头像、时间与已读状态；支持回复 / 复制、加号资源面板、图片 / 视频 / 文件，以及 Android 应用内 `MediaRecorder` 直接录音后发送。
 - **用户主页与社交**：关注后显示「已关注」，再次点击可选择设置备注、订阅 / 取消订阅或取消关注；右上角三点菜单提供分享、查看资料、黑名单 / 移出黑名单和举报；独立资料页显示等级、个人签名、注册时间和用户 UID。
 - **我的**：164dp 封面、左对齐半叠头像、可分别进入详情页的动态 / 关注 / 粉丝卡片和等级卡；「更多」直接展示账号 UID 与身份。
-- **主题**：外观模式、壁纸取色、任意主题色、色板风格、对比度、纯黑背景。
-- **液态玻璃**：开关、标准 / 厚实 / 毛玻璃、自动明暗适配、染色颜色。
+- **主题**：严格使用组件库四套完整主题 Mochi、Material 3、iOS、Nothing，带官方示例外观预览；只保留跟随系统 / 浅色 / 深色，自定义主题色、配色算法和纯黑背景覆盖已关闭。
+- **液态玻璃**：由所选组件库主题自带，不再单独覆盖玻璃、顶栏材质、着色器和染色参数。
 - **图形**：顶栏滚动边缘、图形档位、GLSL 与旧系统完整折射设置。
 - **标签栏**：标签顺序上下调整、紧凑布局、标签文字样式、宽屏侧栏、悬浮侧栏、滚动收起、滑动切换和果冻动效；选中图标使用组件库真填充变体。
 - **会员**：会员状态、权益和月度 / 年度订阅档位在「更多 → 会员」中展示，支持本地确认开通、续订和取消；真实支付仍由后台订单接口处理。
@@ -27,7 +27,7 @@ Android、Windows、macOS 和 Linux 共用同一套 Compose 界面源码，各�
 - **UID 与管理员**：数字 UID 按账号顺序从 `00001` 起递增；当前登录账号在迁移时拥有 `00001` 和管理员身份；管理员页面可查看所有账号、停用 / 启用账号、设置或取消管理员；停用账号保留用户名和 UID，且无法登录。
 - **会员标识**：为会员自动显示官方认证图标，不再提供自定义名字文字 / 小图像。
 - **等级**：参考哔哩哔哩的 Lv0–Lv6 经验门槛，显示等级徽标、经验进度和下一级提示。
-- **关于**：圆角项目 logo、版本标签、秋奈头像、开发者与 X / Telegram 账号；鸣谢区真人贡献者糖葫芦大卡片包含 feice11、aliencodingjava、MovTery、xenith198、yushu789、秋奈（@QiuNaiIO）和 @top-xiaoshi，头像球可点击、拖动并串到杆子上，支持陀螺仪晃动，信息区实时显示姓名、职务和贡献。
+- **关于**：圆角项目 logo、版本标签、秋奈头像、开发者与 X / Telegram 账号；鸣谢区沿用官方示例 About 的软麻薯、抛掷、碰撞、竹签串团子和手柄倾斜物理，真实贡献者包含秋奈（@QiuNaiIO）、@top-xiaoshi、feice11、aliencodingjava、MovTery、xenith198 和 yushu789。
 
 完整名单与链接见 [CONTRIBUTORS.md](CONTRIBUTORS.md)。
 - **举报**：帖子与用户举报都必须填写举报内容；本机保留举报记录，同时将目标、原因和内容提交到 `circle.mofukey.top` 的后台接口。
@@ -57,7 +57,7 @@ Android、Linux、Windows 产物会阻塞式等待并附加到对应的 GitHub R
 macOS 产物由独立工作流补传，不阻塞主发布。
 Release 正文会自动从 `CHANGELOG.md` 提取当前版本小节，生成中文更新公告。
 补丁号不为 0 的版本会自动标记为预发布，GitHub Latest 保持最近一次补丁号为 0 的正式版。
-当前接入的是 Maven Central 已发布的 Mochi Compose / Icons / Markdown `0.8.1` Android / desktop 变体；
+当前接入的是 Maven Central 已发布的 Mochi Compose / Icons / Markdown / M3 / iOS / Nothing `0.8.5` Android / desktop 变体；
 iOS 与 Web 需要 Mochi 的源码包装模块，尚未纳入这个发布矩阵。
 
 媒体查看器当前在 Android 使用 `VideoView` 播放本地 MP4；桌面端只显示视频封面占位。GIF 使用静态封面，HDR 目前是标签展示。`MediaItem` 已保留 `videoUrl`、`durationMs`、`hdr` 等字段，供后续接入 Media3、AVPlayer、libVLC/libmpv 和 HTML5 Video。

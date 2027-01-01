@@ -19,6 +19,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Build
+import android.view.Surface
 import android.widget.MediaController
 import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -35,6 +36,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.exifinterface.media.ExifInterface
@@ -250,30 +252,23 @@ class AndroidAppInfo(private val context: Context) : PlatformAppInfo {
 class AndroidTilt(private val context: Context) : PlatformTilt {
     @Composable
     override fun rememberTilt(): TiltAngles {
+        val view = LocalView.current
         val tilt = remember { mutableStateOf(TiltAngles()) }
-        DisposableEffect(context) {
+        DisposableEffect(context, view) {
             val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
-            val sensor = sensorManager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
-                ?: sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+            val sensor = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
             if (sensorManager == null || sensor == null) {
                 return@DisposableEffect onDispose { }
             }
             val listener = object : SensorEventListener {
                 override fun onSensorChanged(event: SensorEvent) {
-                    if (event.sensor.type == Sensor.TYPE_ROTATION_VECTOR) {
-                        val matrix = FloatArray(9)
-                        SensorManager.getRotationMatrixFromVector(matrix, event.values)
-                        val orientation = FloatArray(3)
-                        SensorManager.getOrientation(matrix, orientation)
-                        tilt.value = TiltAngles(
-                            x = (-orientation[2] / QuarterTurn).coerceIn(-1f, 1f),
-                            y = (-orientation[1] / QuarterTurn).coerceIn(-1f, 1f),
-                        )
-                    } else {
-                        tilt.value = TiltAngles(
-                            x = (-event.values[0] / SensorManager.GRAVITY_EARTH).coerceIn(-1f, 1f),
-                            y = (event.values[1] / SensorManager.GRAVITY_EARTH).coerceIn(-1f, 1f),
-                        )
+                    val x = event.values[0] / SensorManager.GRAVITY_EARTH
+                    val y = event.values[1] / SensorManager.GRAVITY_EARTH
+                    tilt.value = when (view.display?.rotation) {
+                        Surface.ROTATION_90 -> TiltAngles(y, x)
+                        Surface.ROTATION_180 -> TiltAngles(x, -y)
+                        Surface.ROTATION_270 -> TiltAngles(-y, -x)
+                        else -> TiltAngles(-x, y)
                     }
                 }
 
@@ -283,10 +278,6 @@ class AndroidTilt(private val context: Context) : PlatformTilt {
             onDispose { sensorManager.unregisterListener(listener) }
         }
         return tilt.value
-    }
-
-    private companion object {
-        const val QuarterTurn = 0.7853982f
     }
 }
 

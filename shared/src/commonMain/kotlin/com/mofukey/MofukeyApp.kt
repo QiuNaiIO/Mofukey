@@ -2,6 +2,7 @@ package com.mofukey
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyListScope
@@ -72,9 +73,13 @@ fun MofukeyApp() {
     val crypto = LocalPlatformCrypto.current
     val state = remember { MofukeyAppState(store, crypto) }
     val settings = state.settings.settings
-    val materials = remember(settings) { settings.toMaterials() }
+    val isDark = when (settings.appearance) {
+        AppearanceMode.System -> isSystemInDarkTheme()
+        AppearanceMode.Light -> false
+        AppearanceMode.Dark -> true
+    }
 
-    MochiTheme(controller = state.settings.controller, materials = materials) {
+    MochiTheme(look = settings.look.look, isDark = isDark) {
         val toast = rememberMochiToastState()
         val browser = rememberMochiBrowserState()
         val toastColors = ui.feice.mochi.basic.MochiToastDefaults.colors(

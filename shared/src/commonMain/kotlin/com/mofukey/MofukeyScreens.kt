@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,7 +36,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
@@ -44,6 +47,9 @@ import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
 import ui.feice.mochi.basic.MochiEmptyState
 import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.basic.MochiMiniature
+import ui.feice.mochi.basic.MochiSelectFrame
+import ui.feice.mochi.basic.MochiSelectionCheck
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.basic.MochiButtonStyle
@@ -66,6 +72,8 @@ import ui.feice.mochi.picker.MochiSeedPalette
 import ui.feice.mochi.shape.MochiCapsule
 import ui.feice.mochi.theme.MochiGlassStyle
 import ui.feice.mochi.theme.MochiGraphicsLevel
+import ui.feice.mochi.theme.MochiDefaults
+import ui.feice.mochi.theme.MochiLookScope
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.MochiTopBarStyle
 import ui.feice.mochi.theme.PaletteStyle
@@ -160,7 +168,7 @@ internal fun MeScreen(
                 )
                 MochiListRow(
                     title = "主题",
-                    subtitle = "颜色、液态玻璃与图形效果",
+                    subtitle = "Mochi、Material 3、iOS、Nothing 四套组件库主题",
                     leading = { MochiLucideIcon("palette") },
                     chevron = true,
                     onClick = onOpenTheme,
@@ -838,6 +846,89 @@ internal fun AdminAccountsScreen(
 }
 
 @Composable
+private fun ThemePresetPicker(
+    selected: MofukeyThemePreset,
+    onSelect: (MofukeyThemePreset) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        MofukeyThemePreset.entries.forEach { preset ->
+            val active = preset == selected
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                MochiSelectFrame(
+                    selected = active,
+                    onClick = { onSelect(preset) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(0.56f),
+                    cornerRadius = 20.dp,
+                ) {
+                    MochiLookScope(preset.look) {
+                        MochiMiniature(
+                            scale = 0.23f,
+                            modifier = Modifier.clearAndSetSemantics { },
+                        ) {
+                            ThemePresetPreview()
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = preset.label,
+                    style = MochiTheme.textStyles.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(4.dp))
+                MochiSelectionCheck(active)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemePresetPreview() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MochiDefaults.groupedBackground())
+            .padding(horizontal = 16.dp, vertical = 28.dp),
+    ) {
+        Text(
+            text = "设置",
+            style = MochiTheme.textStyles.largeTitle,
+        )
+        Spacer(Modifier.height(16.dp))
+        MochiListSection(animateHeight = false) {
+            MochiListRow(
+                title = "无线局域网",
+                value = "Mochi",
+                leading = { MochiLucideIcon("wifi") },
+            )
+            MochiListRow(
+                title = "勿扰模式",
+                leading = { MochiLucideIcon("moon") },
+                trailing = { MochiSwitch(true, null) },
+            )
+            MochiListRow(
+                title = "通知",
+                leading = { MochiLucideIcon("bell") },
+                chevron = true,
+            )
+        }
+        Spacer(Modifier.height(20.dp))
+        MochiButton(onClick = {}) {
+            Text("继续")
+        }
+    }
+}
+
+@Composable
 internal fun ThemeScreen(
     settingsState: MofukeySettingsState,
     onMessage: (String) -> Unit,
@@ -850,262 +941,38 @@ internal fun ThemeScreen(
         navigationIcon = { MochiBackButton() },
     ) {
         item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+            ) {
+                Text(
+                    text = "组件库主题",
+                    style = MochiTheme.textStyles.headlineSmall.prominent(),
+                    color = MochiTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "四套主题直接取自 Mochi 组件库，自定义主题色已关闭。",
+                    style = MochiTheme.textStyles.footnote,
+                    color = MochiTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(10.dp))
+                ThemePresetPicker(
+                    selected = settings.look,
+                    onSelect = { look -> settingsState.update { it.copy(look = look) } },
+                )
+            }
+        }
+        item {
             MochiListSection(header = "外观") {
                 MochiListPickerRow(
-                    title = "外观",
+                    title = "明暗模式",
                     options = AppearanceLabels,
-                    selectedIndex = settings.colorSchemeMode.appearanceMode.ordinal,
+                    selectedIndex = settings.appearance.ordinal,
                     onSelect = { index ->
-                        val appearance = AppearanceMode.entries[index]
-                        settingsState.update { current ->
-                            current.copy(
-                                colorSchemeMode = colorSchemeModeOf(
-                                    appearance = appearance,
-                                    wallpaper = current.colorSchemeMode.usesWallpaper,
-                                ),
-                            )
+                        settingsState.update {
+                            it.copy(appearance = AppearanceMode.entries[index])
                         }
-                    },
-                )
-                MochiListRow(
-                    title = "使用壁纸取色",
-                    subtitle = "Android 12 及以上优先使用系统壁纸色",
-                    trailing = {
-                        MochiSwitch(
-                            checked = settings.colorSchemeMode.usesWallpaper,
-                            onCheckedChange = { enabled ->
-                                settingsState.update { current ->
-                                    current.copy(
-                                        colorSchemeMode = colorSchemeModeOf(
-                                            appearance = current.colorSchemeMode.appearanceMode,
-                                            wallpaper = enabled,
-                                        ),
-                                    )
-                                }
-                            },
-                        )
-                    },
-                )
-                MochiListRow(
-                    title = "深色纯黑背景",
-                    subtitle = "只影响深色模式下的页面画布",
-                    trailing = {
-                        MochiSwitch(
-                            checked = settings.pureBlackDark,
-                            onCheckedChange = { enabled ->
-                                settingsState.update { it.copy(pureBlackDark = enabled) }
-                            },
-                        )
-                    },
-                )
-            }
-        }
-
-        item {
-            val wallpaper = settings.colorSchemeMode.usesWallpaper
-            MochiListSection(
-                header = "主题色",
-                footer = if (wallpaper) {
-                    "当前跟随壁纸取色；点选任意色块会切换为固定主题色。"
-                } else {
-                    "最右侧的彩虹色块可以选择任意主题色。"
-                },
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = MochiListDefaults.RowPadding, vertical = 14.dp),
-                ) {
-                    MochiSeedPalette(
-                        selected = if (wallpaper) null else Color(settings.keyColorArgb),
-                        onSelect = { color ->
-                            settingsState.update {
-                                it.copy(
-                                    keyColorArgb = color.toArgb(),
-                                    colorSchemeMode = it.colorSchemeMode.withoutWallpaper(),
-                                )
-                            }
-                        },
-                        style = settings.paletteStyle,
-                        custom = true,
-                    )
-                }
-            }
-        }
-
-        item {
-            MochiListSection(header = "配色算法") {
-                MochiListPickerRow(
-                    title = "色板风格",
-                    options = PaletteLabels,
-                    selectedIndex = settings.paletteStyle.ordinal,
-                    onSelect = { index ->
-                        settingsState.update { it.copy(paletteStyle = PaletteStyle.entries[index]) }
-                    },
-                )
-                MochiListSliderRow(
-                    value = settings.contrastLevel,
-                    onValueChange = { value ->
-                        settingsState.update(persist = false) { it.copy(contrastLevel = value) }
-                    },
-                    valueRange = -1f..1f,
-                    title = "对比度",
-                    valueText = formatContrast(settings.contrastLevel),
-                    onValueChangeFinished = { settingsState.persist() },
-                )
-            }
-        }
-
-        item {
-            MochiListSection(
-                header = "液态玻璃",
-                footer = "液态玻璃会实时采样背景，功耗高于纯色表面；没有背景来源时会自动回退。",
-            ) {
-                MochiListRow(
-                    title = "启用液态玻璃",
-                    subtitle = "用于标签栏、菜单、面板与栏内按钮",
-                    trailing = {
-                        MochiSwitch(
-                            checked = settings.glassEnabled,
-                            onCheckedChange = { enabled ->
-                                settingsState.update { it.copy(glassEnabled = enabled) }
-                            },
-                        )
-                    },
-                )
-                MochiListPickerRow(
-                    title = "玻璃风格",
-                    options = GlassLabels,
-                    selectedIndex = settings.glassStyle.ordinal,
-                    enabled = settings.glassEnabled,
-                    onSelect = { index ->
-                        settingsState.update { it.copy(glassStyle = MochiGlassStyle.entries[index]) }
-                    },
-                )
-                MochiListRow(
-                    title = "自动适配明暗",
-                    subtitle = "根据背后亮度翻转玻璃的明暗",
-                    enabled = settings.glassEnabled,
-                    trailing = {
-                        MochiSwitch(
-                            checked = settings.glassAdaptive,
-                            onCheckedChange = { enabled ->
-                                settingsState.update { it.copy(glassAdaptive = enabled) }
-                            },
-                            enabled = settings.glassEnabled,
-                        )
-                    },
-                )
-                MochiListRow(
-                    title = "玻璃染色",
-                    subtitle = "关闭时保持中性玻璃",
-                    enabled = settings.glassEnabled,
-                    trailing = {
-                        MochiSwitch(
-                            checked = settings.glassTintEnabled,
-                            onCheckedChange = { enabled ->
-                                settingsState.update { it.copy(glassTintEnabled = enabled) }
-                            },
-                            enabled = settings.glassEnabled,
-                        )
-                    },
-                )
-                if (settings.glassEnabled && settings.glassTintEnabled) {
-                    MochiListRow(
-                        title = "染色颜色",
-                        subtitle = "透明度控制染色层强度",
-                        trailing = {
-                            MochiColorWell(
-                                color = Color(settings.glassTintArgb),
-                                onColorChange = { color ->
-                                    settingsState.update { it.copy(glassTintArgb = color.toArgb()) }
-                                },
-                                title = "玻璃染色",
-                                supportsAlpha = true,
-                            )
-                        },
-                    )
-                }
-            }
-        }
-
-        item {
-            MochiListSection(
-                header = "顶栏滚动边缘",
-                footer = "内容滚到顶栏下方时使用的模糊或渐隐方式。",
-            ) {
-                MochiListRow(
-                    title = "启用滚动边缘",
-                    trailing = {
-                        MochiSwitch(
-                            checked = settings.scrollEdgeEnabled,
-                            onCheckedChange = { enabled ->
-                                settingsState.update { it.copy(scrollEdgeEnabled = enabled) }
-                            },
-                        )
-                    },
-                )
-                MochiListPickerRow(
-                    title = "边缘样式",
-                    options = TopBarLabels,
-                    selectedIndex = settings.scrollEdgeStyle.ordinal,
-                    enabled = settings.scrollEdgeEnabled,
-                    onSelect = { index ->
-                        settingsState.update { it.copy(scrollEdgeStyle = MochiTopBarStyle.entries[index]) }
-                    },
-                )
-            }
-        }
-
-        item {
-            MochiListSection(
-                header = "图形与着色器",
-                footer = "更高的图形档位会带来更完整的玻璃与融合效果，也会增加耗电。",
-            ) {
-                MochiListPickerRow(
-                    title = "图形档位",
-                    options = GraphicsLabels,
-                    selectedIndex = settings.graphicsLevel.ordinal,
-                    onSelect = { index ->
-                        settingsState.update { it.copy(graphicsLevel = MochiGraphicsLevel.entries[index]) }
-                    },
-                )
-                MochiListRow(
-                    title = "GLSL 着色器",
-                    subtitle = "允许设备使用自定义玻璃与融合效果",
-                    trailing = {
-                        MochiSwitch(
-                            checked = settings.glslEnabled,
-                            onCheckedChange = { enabled ->
-                                settingsState.update { it.copy(glslEnabled = enabled) }
-                            },
-                        )
-                    },
-                )
-                MochiListRow(
-                    title = "强制 GLSL 对照",
-                    subtitle = "Android 13 及以上用 GLSL 对照 AGSL",
-                    enabled = settings.glslEnabled,
-                    trailing = {
-                        MochiSwitch(
-                            checked = settings.forceGlsl,
-                            onCheckedChange = { enabled ->
-                                settingsState.update { it.copy(forceGlsl = enabled) }
-                            },
-                            enabled = settings.glslEnabled,
-                        )
-                    },
-                )
-                MochiListRow(
-                    title = "旧系统完整折射",
-                    subtitle = "Android 10–12 的玻璃启用完整折射，功耗更高",
-                    trailing = {
-                        MochiSwitch(
-                            checked = settings.legacyFullLiquidGlass,
-                            onCheckedChange = { enabled ->
-                                settingsState.update { it.copy(legacyFullLiquidGlass = enabled) }
-                            },
-                        )
                     },
                 )
             }
@@ -1276,7 +1143,7 @@ internal fun ThemeScreen(
         visible = confirmReset,
         onDismissRequest = { confirmReset = false },
         title = "恢复默认主题？",
-        message = "颜色、液态玻璃、顶栏边缘和图形设置都会恢复默认。",
+        message = "组件库主题、明暗模式和标签栏设置都会恢复默认。",
         actions = persistentListOf(
             MochiDialogAction("取消", MochiDialogActionRole.Cancel),
             MochiDialogAction("恢复默认", MochiDialogActionRole.Destructive) {
@@ -1296,6 +1163,7 @@ internal fun AboutScreen(updateState: MofukeyUpdateState) {
     val scope = rememberCoroutineScope()
     var checkingUpdate by remember { mutableStateOf(false) }
     var updateResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
+    val credits = remember { ContributorCreditsState() }
     val checkForUpdate: () -> Unit = {
         if (!checkingUpdate) {
             checkingUpdate = true
@@ -1459,10 +1327,21 @@ internal fun AboutScreen(updateState: MofukeyUpdateState) {
             }
         }
         item {
-            ContributorTanghuluCard()
+            Text(
+                text = "鸣谢",
+                style = MochiTheme.textStyles.headlineSmall.prominent(),
+                color = MochiTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
         }
         item {
-            MochiListSection(header = "鸣谢") {
+            ContributorCredits(
+                state = credits,
+                onOpen = open,
+            )
+        }
+        item {
+            MochiListSection(header = "其他开源项目") {
                 MochiListRow(
                     title = "Mochi Compose",
                     subtitle = "界面组件与交互",

@@ -1,376 +1,383 @@
 package com.mofukey
 
+// Adapted from the Mochi Compose example About page contributor playground (Apache-2.0).
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
-import ui.feice.mochi.basic.MochiAvatar
-import ui.feice.mochi.basic.Text
-import ui.feice.mochi.list.MochiListCard
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
+import ui.feice.mochi.anim.mochiReduceMotion
+import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.effect.content.MochiBlurText
+import ui.feice.mochi.effect.content.MochiBlurVisibility
+import ui.feice.mochi.icons.MochiLucideIcon
+import ui.feice.mochi.shape.MochiRoundedRectangle
+import ui.feice.mochi.theme.LocalContentColor
+import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
-import ui.feice.mochi.theme.prominent
-import kotlin.math.abs
-import kotlin.math.roundToInt
+import ui.feice.mochi.theme.emphasized
+import ui.feice.mochi.utils.rememberMochiHaptics
 
-private data class TanghuluContributor(
-    val id: String,
+private class Credit(
     val name: String,
-    val handle: String,
+    val login: String,
     val role: String,
     val contribution: String,
-    val imageKey: String,
 )
 
-private val TanghuluContributors = listOf(
-    TanghuluContributor(
-        id = "feice11",
-        name = "JPfeiche",
-        handle = "feice11",
-        role = "Mochi Compose 作者",
-        contribution = "设计系统、组件实现与文档 · 307 次贡献",
-        imageKey = "contributor_feice11",
-    ),
-    TanghuluContributor(
-        id = "aliencodingjava",
-        name = "N.F",
-        handle = "aliencodingjava",
-        role = "Mochi Compose 贡献者",
-        contribution = "组件实现与问题修复 · 43 次贡献",
-        imageKey = "contributor_aliencodingjava",
-    ),
-    TanghuluContributor(
-        id = "movtery",
-        name = "MovTery",
-        handle = "MovTery",
-        role = "Mochi Compose 贡献者",
-        contribution = "组件与工具链改进 · 24 次贡献",
-        imageKey = "contributor_movtery",
-    ),
-    TanghuluContributor(
-        id = "xenith198",
-        name = "Xenith",
-        handle = "xenith198",
-        role = "Mochi Compose 贡献者",
-        contribution = "组件与文档修复 · 11 次贡献",
-        imageKey = "contributor_xenith198",
-    ),
-    TanghuluContributor(
-        id = "yushu789",
-        name = "yushu789",
-        handle = "yushu789",
-        role = "Mochi Compose 贡献者",
-        contribution = "社区贡献 · 2 次贡献",
-        imageKey = "contributor_yushu789",
-    ),
-    TanghuluContributor(
-        id = "qiunai",
-        name = "秋奈",
-        handle = "QiuNaiIO",
-        role = "Mofukey 作者",
-        contribution = "独立开发、交互设计与持续维护",
-        imageKey = "user_avatar",
-    ),
-    TanghuluContributor(
-        id = "top-xiaoshi",
-        name = "top-xiaoshi",
-        handle = "top-xiaoshi",
-        role = "Mofukey 朋友与支持者",
-        contribution = "朋友与社区支持",
-        imageKey = "contributor_top_xiaoshi",
-    ),
+private val Credits = listOf(
+    Credit("秋奈", "QiuNaiIO", "Mofukey 作者", "独立开发、交互设计与持续维护"),
+    Credit("top-xiaoshi", "top-xiaoshi", "Mofukey 朋友与支持者", "朋友与社区支持"),
+    Credit("JPfeiche", "feice11", "Mochi Compose 作者", "设计系统、组件实现与文档"),
+    Credit("N.F", "aliencodingjava", "Mochi Compose 贡献者", "组件实现与问题修复"),
+    Credit("MovTery", "MovTery", "Mochi Compose 贡献者", "组件与工具链改进"),
+    Credit("Xenith", "xenith198", "Mochi Compose 贡献者", "组件与文档修复"),
+    Credit("yushu789", "yushu789", "Mochi Compose 贡献者", "社区贡献"),
 )
+
+@Stable
+internal class ContributorCreditsState {
+    val pile = MochiPile(Credits.size, top = HeaderHeight)
+    var frame by mutableLongStateOf(0L)
+    var running by mutableStateOf(true)
+    var selected by mutableStateOf<Int?>(null)
+    var introduced by mutableStateOf(false)
+
+    /** 刚串满的那一串，拎起别的麻薯后清空。 */
+    var served by mutableStateOf<List<Int>?>(null)
+
+    fun wake() {
+        pile.wake()
+        running = true
+    }
+}
 
 @Composable
-internal fun ContributorTanghuluCard() {
-    var selectedId by remember { mutableStateOf(TanghuluContributors.first().id) }
-    var draggingId by remember { mutableStateOf<String?>(null) }
-    val positions = remember {
-        mutableStateMapOf<String, Offset>().also { map ->
-            TanghuluContributors.forEachIndexed { index, contributor ->
-                map[contributor.id] = Offset(
-                    x = if (index % 2 == 0) 0.18f else 0.46f,
-                    y = 0.30f + (index / 2) * 0.18f,
-                )
-            }
-        }
-    }
-    val pinnedSlots = remember { mutableStateMapOf<String, Int>() }
-    val selected = TanghuluContributors.firstOrNull { it.id == selectedId }
-        ?: TanghuluContributors.first()
+private fun rememberCreditAvatars(): List<ImageBitmap?> {
+    val images = LocalPlatformImages.current
+    return listOf(
+        images.rememberSampleImage("user_avatar"),
+        images.rememberSampleImage("contributor_top_xiaoshi"),
+        images.rememberSampleImage("contributor_feice11"),
+        images.rememberSampleImage("contributor_aliencodingjava"),
+        images.rememberSampleImage("contributor_movtery"),
+        images.rememberSampleImage("contributor_xenith198"),
+        images.rememberSampleImage("contributor_yushu789"),
+    )
+}
+
+/**
+ * 鸣谢互动区：每人一颗软麻薯。拎起来看名字，按住不放看介绍，拖到竹签上能串成团子。
+ * 这部分沿用 Mochi 官方示例 About 页的交互和绘制方式，只把资源读取换成了 Mofukey 的平台图片。
+ */
+@Composable
+internal fun ContributorCredits(
+    state: ContributorCreditsState,
+    onOpen: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MochiTheme.colorScheme
+    val ts = MochiTheme.textStyles
+    val pile = state.pile
+    val haptics = rememberMochiHaptics()
+    val calm = mochiReduceMotion()
+    val density = LocalDensity.current.density
+    val path = remember { Path() }
+    val layerPaint = remember { Paint() }
+    val avatars = rememberCreditAvatars()
     val tilt = LocalPlatformTilt.current.rememberTilt()
 
-    MochiListCard(
-        showDividers = false,
-        modifier = Modifier
+    SideEffect {
+        pile.calm = calm
+        pile.onBump = haptics::tick
+        pile.onPop = haptics::threshold
+        pile.onIntroduce = {
+            haptics.longPress()
+            state.introduced = true
+        }
+        pile.onSkewer = { full ->
+            if (full) haptics.confirm() else haptics.tapOpen()
+            state.served = if (full) pile.skewer.sortedByDescending { it.y }.map { it.index } else null
+        }
+    }
+
+    LaunchedEffect(tilt.x, tilt.y) {
+        if (!calm) {
+            pile.tilt(tilt.x, tilt.y)
+            if (pile.awake && !state.running) state.running = true
+        }
+    }
+
+    LaunchedEffect(state, state.running) {
+        if (!state.running) return@LaunchedEffect
+        var last = withFrameNanos { it }
+        while (pile.awake) {
+            withFrameNanos { now ->
+                pile.step((now - last) / 1e9f)
+                last = now
+                state.frame = now
+            }
+        }
+        state.running = false
+    }
+
+    val served = state.served
+    val person = state.selected?.let { Credits[it] }
+    val title = when {
+        served != null -> "串好了"
+        person != null -> person.name
+        else -> "拎起来看看"
+    }
+    val detail = when {
+        served != null -> served.joinToString("、") { Credits[it].name }
+        person != null && state.introduced -> "${person.role}，${person.contribution}"
+        person != null -> "再按住一会儿"
+        else -> "可以串到签子上"
+    }
+    val dough = cs.secondaryContainer
+    val names = Credits.joinToString("、") { it.name }
+    val actions = Credits.map { credit ->
+        CustomAccessibilityAction("打开 GitHub ${credit.name}") {
+            onOpen("https://github.com/${credit.login}")
+            true
+        }
+    }
+
+    Box(
+        modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp)),
+            .height(StageHeight)
+            .clip(MochiRoundedRectangle(26.dp))
+            .background(MochiDefaults.groupedContainer()),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            MochiTheme.colorScheme.primaryContainer.copy(alpha = 0.50f),
-                            MochiTheme.colorScheme.surface.copy(alpha = 0.20f),
-                        ),
-                    ),
-                )
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "鸣谢 · 贡献者糖葫芦",
-                        style = MochiTheme.textStyles.headlineSmall.prominent(),
-                        color = MochiTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = "点头像看名字 · 拖到右侧杆子串起来",
-                        style = MochiTheme.textStyles.footnote,
-                        color = MochiTheme.colorScheme.onSurfaceVariant,
-                    )
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 16.dp, end = 68.dp)) {
+            MochiBlurText(title, style = ts.titleLarge.emphasized(), color = cs.onSurface, maxLines = 1)
+            MochiBlurText(
+                detail,
+                style = ts.subhead,
+                color = cs.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+        Canvas(
+            Modifier
+                .fillMaxSize()
+                .onSizeChanged {
+                    pile.resize(it.width / density, it.height / density)
+                    state.wake()
                 }
-                Text(
-                    text = "${pinnedSlots.size} / ${TanghuluContributors.size}",
-                    style = MochiTheme.textStyles.labelSmall,
-                    color = MochiTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(MochiTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                MochiAvatar(size = 46.dp) {
-                    MofukeyImage(
-                        key = selected.imageKey,
-                        contentDescription = "${selected.name} 的头像",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                .semantics {
+                    contentDescription = names
+                    customActions = actions
                 }
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = selected.name,
-                            style = MochiTheme.textStyles.body.prominent(),
-                            color = MochiTheme.colorScheme.onSurface,
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "@${selected.handle}",
-                            style = MochiTheme.textStyles.footnote,
-                            color = MochiTheme.colorScheme.primary,
-                        )
-                    }
-                    Text(
-                        text = selected.role,
-                        style = MochiTheme.textStyles.footnote,
-                        color = MochiTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = selected.contribution,
-                        style = MochiTheme.textStyles.footnote,
-                        color = MochiTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(420.dp),
-            ) {
-                val widthPx = constraints.maxWidth.toFloat()
-                val heightPx = constraints.maxHeight.toFloat()
-                val density = androidx.compose.ui.platform.LocalDensity.current
-                val ballHalf = with(density) { 28.dp.toPx() }
-                val tiltX = tilt.x.coerceIn(-1f, 1f) * with(density) { 10.dp.toPx() }
-                val tiltY = tilt.y.coerceIn(-1f, 1f) * with(density) { 8.dp.toPx() }
-                val rodX = widthPx * RodX
-                val rodTop = heightPx * RodTop
-                val rodBottom = heightPx * RodBottom
-                val rodWidth = with(density) { 6.dp.toPx() }
-                val rodShadowColor = MochiTheme.colorScheme.onSurface.copy(alpha = 0.16f)
-                val rodColor = MochiTheme.colorScheme.primary.copy(alpha = 0.72f)
-                val rodDotColor = MochiTheme.colorScheme.surface.copy(alpha = 0.80f)
-
-                Canvas(Modifier.fillMaxSize()) {
-                    drawLine(
-                        color = rodShadowColor,
-                        start = Offset(rodX + 2.dp.toPx(), rodTop + 2.dp.toPx()),
-                        end = Offset(rodX + 2.dp.toPx(), rodBottom + 2.dp.toPx()),
-                        strokeWidth = rodWidth,
-                        cap = StrokeCap.Round,
-                    )
-                    drawLine(
-                        color = rodColor,
-                        start = Offset(rodX, rodTop),
-                        end = Offset(rodX, rodBottom),
-                        strokeWidth = rodWidth,
-                        cap = StrokeCap.Round,
-                    )
-                    TanghuluContributors.indices.forEach { slot ->
-                        val y = heightPx * (RodTop + RodStep * slot)
-                        drawCircle(
-                            color = rodDotColor,
-                            radius = 3.2.dp.toPx(),
-                            center = Offset(rodX, y),
-                        )
-                    }
-                }
-
-                Text(
-                    text = "糖葫芦杆",
-                    style = MochiTheme.textStyles.labelSmall,
-                    color = MochiTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 2.dp, end = 2.dp),
-                )
-
-                TanghuluContributors.forEach { contributor ->
-                    val position = positions[contributor.id] ?: return@forEach
-                    val isDragging = draggingId == contributor.id
-                    val isPinned = pinnedSlots.containsKey(contributor.id)
-                    val scale = if (isDragging) 1.10f else if (isPinned) 1.02f else 1f
-                    val ballModifier = Modifier
-                        .offset {
-                            IntOffset(
-                                (position.x * widthPx - ballHalf + tiltX).roundToInt(),
-                                (position.y * heightPx - ballHalf + tiltY).roundToInt(),
-                            )
-                        }
-                        .size(56.dp)
-                        .zIndex(if (isDragging) 2f else if (isPinned) 1f else 0f)
-                        .graphicsLayer {
-                            scaleX = scale
-                            scaleY = scale
-                        }
-                        .shadow(
-                            elevation = if (isDragging) 18.dp else 8.dp,
-                            shape = CircleShape,
-                            clip = false,
-                        )
-                        .clip(CircleShape)
-                        .border(
-                            width = 2.dp,
-                            color = if (selectedId == contributor.id) {
-                                MochiTheme.colorScheme.primary
-                            } else {
-                                MochiTheme.colorScheme.surface
-                            },
-                            shape = CircleShape,
-                        )
-                        .pointerInput(contributor.id, widthPx, heightPx) {
-                            detectTapGestures(onTap = { selectedId = contributor.id })
-                        }
-                        .pointerInput(contributor.id, widthPx, heightPx) {
-                            detectDragGestures(
-                                onDragStart = {
-                                    selectedId = contributor.id
-                                    draggingId = contributor.id
-                                    pinnedSlots.remove(contributor.id)
-                                },
-                                onDragCancel = {
-                                    draggingId = null
-                                },
-                                onDragEnd = {
-                                    draggingId = null
-                                    val current = positions[contributor.id]
-                                    if (current != null && current.x > 0.72f) {
-                                        val nearest = ((current.y - RodTop) / RodStep)
-                                            .roundToInt()
-                                            .coerceIn(0, TanghuluContributors.lastIndex)
-                                        val occupied = pinnedSlots
-                                            .filterKeys { it != contributor.id }
-                                            .values
-                                            .toSet()
-                                        val free = TanghuluContributors.indices
-                                            .sortedBy { abs(it - nearest) }
-                                            .firstOrNull { it !in occupied }
-                                        val slot = free ?: nearest
-                                        pinnedSlots[contributor.id] = slot
-                                        positions[contributor.id] = Offset(
-                                            x = RodX,
-                                            y = RodTop + RodStep * slot,
-                                        )
-                                    } else {
-                                        pinnedSlots.remove(contributor.id)
+                .pointerInput(state, density) {
+                    val held = mutableMapOf<PointerId, MochiBall>()
+                    awaitPointerEventScope {
+                        try {
+                            while (true) {
+                                for (change in awaitPointerEvent().changes) {
+                                    val x = change.position.x / density
+                                    val y = change.position.y / density
+                                    if (change.changedToDown()) {
+                                        val ball = pile.ballAt(x, y) ?: continue
+                                        held[change.id] = ball
+                                        pile.grab(ball, x, y)
+                                        haptics.tapOpen()
+                                        state.selected = ball.index
+                                        state.introduced = false
+                                        state.served = null
+                                        state.wake()
+                                        change.consume()
                                     }
-                                },
-                                onDrag = { change, dragAmount ->
+                                    val ball = held[change.id] ?: continue
+                                    if (change.pressed) {
+                                        pile.moveTo(ball, x, y)
+                                    } else {
+                                        held.remove(change.id)
+                                        pile.release(ball)
+                                    }
                                     change.consume()
-                                    val current = positions[contributor.id] ?: return@detectDragGestures
-                                    positions[contributor.id] = Offset(
-                                        x = (current.x + dragAmount.x / widthPx).coerceIn(0.09f, 0.91f),
-                                        y = (current.y + dragAmount.y / heightPx).coerceIn(0.10f, 0.92f),
-                                    )
-                                },
-                            )
-                        }
-
-                    Box(modifier = ballModifier) {
-                        MochiAvatar(size = 56.dp) {
-                            MofukeyImage(
-                                key = contributor.imageKey,
-                                contentDescription = "${contributor.name} 的头像",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
+                                    state.wake()
+                                }
+                            }
+                        } finally {
+                            held.values.forEach(pile::release)
                         }
                     }
-                }
+                },
+        ) {
+            state.frame
+            drawStick(pile, StickColor)
+            for (ball in pile.balls) {
+                if (!ball.held) drawBall(ball, path, layerPaint, avatars.getOrNull(ball.index), dough)
+            }
+            for (ball in pile.balls) {
+                if (ball.held) drawBall(ball, path, layerPaint, avatars.getOrNull(ball.index), dough)
+            }
+        }
+        MochiBlurVisibility(
+            visible = person != null && served == null,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(12.dp),
+        ) {
+            val target = person ?: return@MochiBlurVisibility
+            MochiIconButton(
+                onClick = { onOpen("https://github.com/${target.login}") },
+                modifier = Modifier.semantics { contentDescription = "打开 GitHub" },
+                size = 44.dp,
+            ) {
+                MochiLucideIcon(
+                    name = "external-link",
+                    size = 20.dp,
+                    tint = LocalContentColor.current,
+                    contentDescription = "打开 GitHub",
+                )
             }
         }
     }
 }
 
-private const val RodX = 0.87f
-private const val RodTop = 0.30f
-private const val RodBottom = 0.97f
-private const val RodStep = 0.098f
+private val StageHeight = 372.dp
+private const val HeaderHeight = 76f
+private const val DoughRim = 4f
+private val StickColor = Color(0xFFB5835A)
+
+private fun DrawScope.drawStick(pile: MochiPile, color: Color) {
+    if (pile.width == 0f) return
+    val k = density
+    val stand = Size(MochiPile.StandWidth * k, MochiPile.StandHeight * k)
+    drawRoundRect(
+        color,
+        Offset(pile.stickX * k - stand.width / 2f, pile.floor * k - stand.height),
+        stand,
+        CornerRadius(stand.height / 2f),
+    )
+    val stick = Path().apply {
+        moveTo(pile.stickX * k, (pile.floor - MochiPile.StandHeight / 2f) * k)
+        quadraticTo(
+            pile.stickX * k,
+            (pile.floor + pile.stickTop) / 2f * k,
+            (pile.stickX + pile.sway) * k,
+            pile.stickTop * k,
+        )
+    }
+    drawPath(stick, color, style = Stroke(MochiPile.StickWidth * k, cap = StrokeCap.Round))
+}
+
+private fun DrawScope.drawBall(
+    ball: MochiBall,
+    path: Path,
+    paint: Paint,
+    avatar: ImageBitmap?,
+    dough: Color,
+) {
+    val k = density
+    val center = Offset(ball.x * k, ball.y * k)
+    withTransform({ translate(center.x, center.y) }) {
+        path.outline(ball, inset = 0f, scale = k)
+        drawPath(path, dough)
+        if (avatar == null) return@withTransform
+        path.outline(ball, inset = DoughRim * ball.radius / MochiPile.Radius, scale = k)
+        val bounds = path.getBounds()
+        if (bounds.isEmpty) return@withTransform
+        val canvas = drawContext.canvas
+        canvas.saveLayer(bounds.inflate(1f), paint)
+        drawPath(path, dough)
+        withTransform({
+            translate(bounds.center.x, bounds.center.y)
+            scale(bounds.width / 2f, bounds.height / 2f, Offset.Zero)
+            rotate(ball.tilt * 180f / PI.toFloat(), Offset.Zero)
+            scale(2.26f / avatar.width, 2.26f / avatar.height, Offset.Zero)
+            translate(-avatar.width / 2f, -avatar.height / 2f)
+        }) {
+            drawImage(
+                avatar,
+                srcSize = IntSize(avatar.width, avatar.height),
+                dstSize = IntSize(avatar.width, avatar.height),
+                blendMode = BlendMode.SrcIn,
+                filterQuality = FilterQuality.High,
+            )
+        }
+        canvas.restore()
+    }
+}
+
+private val Directions = Array(MochiBall.Samples) {
+    val angle = 2.0 * PI * it / MochiBall.Samples
+    Offset(cos(angle).toFloat(), sin(angle).toFloat())
+}
+
+private fun Path.outline(ball: MochiBall, inset: Float, scale: Float) {
+    rewind()
+    val n = MochiBall.Samples
+    val shape = ball.shape
+    fun edge(i: Int): Offset {
+        val at = (i + n) % n
+        val even = (shape[(at + n - 1) % n] + shape[(at + 1) % n]) / 4f + shape[at] / 2f
+        return Directions[at] * minOf(even, shape[at])
+    }
+    fun point(i: Int): Offset {
+        val at = edge(i)
+        if (inset == 0f) return at * scale
+        val along = edge(i + 1) - edge(i - 1)
+        val length = along.getDistance()
+        if (length < 0.01f) return Offset.Zero
+        return Offset(at.x - along.y / length * inset, at.y + along.x / length * inset) * scale
+    }
+    var from = point(0)
+    val start = (point(n - 1) + from) / 2f
+    moveTo(start.x, start.y)
+    for (i in 1..n) {
+        val to = point(i)
+        val middle = (from + to) / 2f
+        quadraticTo(from.x, from.y, middle.x, middle.y)
+        from = to
+    }
+    close()
+}
