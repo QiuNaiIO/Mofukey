@@ -235,7 +235,6 @@ def main() -> None:
     star(draw, 1060, 660, 20, (255, 255, 255, 175))
     for x, y, r, c in [
         (1510, 350, 7, (47, 122, 98, 100)),
-        (1180, 110, 9, (180, 164, 228, 140)),
         (1455, 680, 8, (119, 184, 234, 140)),
     ]:
         draw.ellipse((x - r, y - r, x + r, y + r), fill=c)
@@ -270,6 +269,7 @@ def main() -> None:
         pad_x=22,
         pad_y=12,
     )
+    draw.text((1152, 88), "GitHub 贡献者", font=bold(26), fill=GREEN)
 
     # Bamboo skewer with four theme mochi avatars
     top = (1372, 145)
@@ -310,7 +310,7 @@ def main() -> None:
         hd.ellipse((cx - 59, cy - 67, cx - 10, cy - 39), fill=(255, 255, 255, 90))
         canvas.alpha_composite(highlight.filter(ImageFilter.GaussianBlur(5)))
         draw = ImageDraw.Draw(canvas)
-        draw_label(canvas, draw, cx, cy, theme["login"], theme)
+        draw_label(canvas, draw, cx, cy, f"@{theme['login']}", theme)
 
     output = args.output
     output.parent.mkdir(parents=True, exist_ok=True)

@@ -25,7 +25,7 @@
 - 关于页项目链接改为 `https://github.com/QiuNaiIO/mochi-compose`。
 - 编辑资料中的会员入口改为打开会员页。
 - 搜索按钮不再原位展开，改为新页面。
-- 发布插画中四颗贡献者头像旁改为 GitHub 用户名，使用 QiuNaiIO、top-xiaoshi、feice11、MovTery。
+- 发布插画在四颗贡献者头像上方加入「GitHub 贡献者」标题，头像旁改为带 @ 的用户名：@QiuNaiIO、@top-xiaoshi、@feice11、@MovTery。
 
 ### Fixed
 
