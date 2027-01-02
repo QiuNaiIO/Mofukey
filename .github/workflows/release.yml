@@ -163,6 +163,10 @@ jobs:
           from pathlib import Path
 
           tag = os.environ["TAG"]
+          image_path = Path("docs/releases") / f"{tag}.png"
+          if not image_path.is_file():
+              raise SystemExit(f"Missing per-release illustration: {image_path}")
+
           lines = Path("CHANGELOG.md").read_text(encoding="utf-8").splitlines()
           start = next(
               (i for i, line in enumerate(lines) if line.startswith("## ") and len(line.split()) > 1 and line.split()[1] == tag),
@@ -176,6 +180,11 @@ jobs:
                   len(lines),
               )
               section = "\n".join(lines[start:end]).strip()
+
+          if f"docs/releases/{tag}.png" not in section:
+              raise SystemExit(
+                  f"CHANGELOG section for {tag} must reference docs/releases/{tag}.png"
+              )
 
           body = (
               f"# 更新公告 · Mofukey {tag}\n\n"

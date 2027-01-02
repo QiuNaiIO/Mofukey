@@ -189,7 +189,7 @@ internal fun MofukeyUpdateDialog(
                 ) {
                     MofukeyImage(
                         key = "release_preview",
-                        contentDescription = "新版本界面预览",
+                        contentDescription = "新版本更新插画",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxWidth()

@@ -56,6 +56,8 @@ Android、Windows、macOS 和 Linux 共用同一套 Compose 界面源码，各�
 Android、Linux、Windows 产物会阻塞式等待并附加到对应的 GitHub Release；
 macOS 产物由独立工作流补传，不阻塞主发布。
 Release 正文会自动从 `CHANGELOG.md` 提取当前版本小节，生成中文更新公告。
+每个版本的公告图必须使用独立的横向插画 `docs/releases/vX.Y.Z.png`，Release 工作流会校验图片存在且当前小节引用了它；旧版本的公告图不会随新版本覆盖。
+可以用 `python3 tools/render_release_banner.py --version 0.1.9 --output docs/releases/v0.1.9.png` 重新生成对应版本的插画。
 补丁号不为 0 的版本会自动标记为预发布，GitHub Latest 保持最近一次补丁号为 0 的正式版。
 当前接入的是 Maven Central 已发布的 Mochi Compose / Icons / Markdown / M3 / iOS / Nothing `0.8.5` Android / desktop 变体；
 iOS 与 Web 需要 Mochi 的源码包装模块，尚未纳入这个发布矩阵。

@@ -2,9 +2,27 @@
 
 ![Mofukey 预览](https://raw.githubusercontent.com/QiuNaiIO/Mofukey/main/docs/release-preview.png)
 
+## v0.1.9 - 2027-01-02
+
+![Mofukey v0.1.9 更新公告插画](https://raw.githubusercontent.com/QiuNaiIO/Mofukey/main/docs/releases/v0.1.9.png)
+
+### Changed
+
+- 更新公告配图从界面截图拼接改为 1600×800 横向插画：四只主题麻薯头像球串在竹签上，搭配 Mofukey 吉祥物、版本徽章和「四套主题 · 软麻薯鸣谢」主题。
+- 应用内更新弹窗、桌面更新弹窗和 GitHub Release 公告统一使用这张横向插画。
+- 每个版本的公告图改为独立路径 `docs/releases/vX.Y.Z.png`，不再覆盖共享的 `docs/release-preview.png`；v0.1.6、v0.1.7、v0.1.8 的原图已归档。
+- Release 工作流现在会校验当前版本的独立插画存在，并且当前版本 CHANGELOG 小节引用了该图。
+- 新增 `tools/render_release_banner.py`，可按版本号重新生成横向插画。
+
+### Verified
+
+- 插画尺寸为 1600×800，PNG 格式。
+- `./gradlew :app:assembleDebug`：Android 构建成功。
+- `./gradlew -PdesktopOnly=true :desktopApp:test :desktopApp:createDistributable`：桌面测试与分发构建成功。
+
 ## v0.1.8 - 2027-01-01
 
-![Mofukey v0.1.8 四套主题与官方贡献者展示](https://raw.githubusercontent.com/QiuNaiIO/Mofukey/main/docs/release-preview.png)
+![Mofukey v0.1.8 四套主题与官方贡献者展示](https://raw.githubusercontent.com/QiuNaiIO/Mofukey/main/docs/releases/v0.1.8.png)
 
 ### Added
 
@@ -32,7 +50,7 @@
 
 ## v0.1.7 - 2026-12-28
 
-![Mofukey v0.1.7 贡献者预览](https://raw.githubusercontent.com/QiuNaiIO/Mofukey/main/docs/release-preview.png)
+![Mofukey v0.1.7 贡献者预览](https://raw.githubusercontent.com/QiuNaiIO/Mofukey/main/docs/releases/v0.1.7.png)
 
 ### Added
 
@@ -48,7 +66,7 @@
 
 同步 QiuNaiIO/mochi-compose 最新发布能力，将 Mochi Compose、Mochi Icons 与 Mochi Markdown 从 0.8.0 升级到 0.8.1。
 
-![Mofukey v0.1.6 预览](https://raw.githubusercontent.com/QiuNaiIO/Mofukey/main/docs/release-preview.png)
+![Mofukey v0.1.6 预览](https://raw.githubusercontent.com/QiuNaiIO/Mofukey/main/docs/releases/v0.1.6.png)
 
 ### Changed
 
