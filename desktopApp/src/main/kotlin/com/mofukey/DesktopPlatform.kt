@@ -14,6 +14,7 @@ import java.awt.image.BufferedImage
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import java.security.MessageDigest
 import java.util.Properties
 import javax.imageio.ImageIO
@@ -270,6 +271,55 @@ class DesktopBackend : PlatformBackend {
             connection?.disconnect()
         }
     }
+
+    private suspend fun request(method: String, path: String, payload: String? = null): String? =
+        withContext(Dispatchers.IO) {
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (URL("https://$MofukeyBackendDomain$path").openConnection() as HttpURLConnection).apply {
+                    requestMethod = method
+                    connectTimeout = 8_000
+                    readTimeout = 10_000
+                    if (payload != null) {
+                        doOutput = true
+                        setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    }
+                }
+                if (payload != null) {
+                    connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                }
+                val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+                stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+            } catch (_: Throwable) {
+                null
+            } finally {
+                connection?.disconnect()
+            }
+        }
+
+    override suspend fun paymentMethods(): String? =
+        request("GET", "/api/payments/methods")
+
+    override suspend fun createPaymentOrder(payload: String): String? =
+        request("POST", "/api/payments/orders", payload)
+
+    override suspend fun fetchPaymentOrder(orderId: String, token: String): String? =
+        request(
+            "GET",
+            "/api/payments/orders/${URLEncoder.encode(orderId, "UTF-8")}?token=${URLEncoder.encode(token, "UTF-8")}",
+        )
+
+    override suspend fun syncPaymentOrder(orderId: String, token: String): String? =
+        request(
+            "POST",
+            "/api/payments/orders/${URLEncoder.encode(orderId, "UTF-8")}/sync?token=${URLEncoder.encode(token, "UTF-8")}",
+        )
+
+    override suspend fun completeDemoPayment(orderId: String, token: String): String? =
+        request(
+            "POST",
+            "/api/payments/demo/orders/${URLEncoder.encode(orderId, "UTF-8")}/complete?token=${URLEncoder.encode(token, "UTF-8")}",
+        )
 }
 
 class DesktopUpdateClient : PlatformUpdateClient {

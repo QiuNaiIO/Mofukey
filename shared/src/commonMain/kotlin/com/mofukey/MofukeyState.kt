@@ -462,7 +462,48 @@ class MofukeySocialState(private val store: KeyValueStore) {
         memory.notices.filter { it.system }
 
     fun visibleConversations(): List<ConversationInfo> =
-        Conversations.filterNot { it.user.id in memory.blockedUsers }
+        Conversations
+            .filterNot { it.user.id in memory.blockedUsers }
+            .map { conversation ->
+                conversation.copy(
+                    unread = memory.chatUnreadOverrides[conversation.user.id] ?: conversation.unread,
+                    pinned = conversation.user.id in memory.pinnedChats,
+                    muted = conversation.user.id in memory.mutedChats,
+                )
+            }
+            .sortedWith(compareByDescending<ConversationInfo> { it.pinned }.thenByDescending { it.unread })
+
+    fun setConversationRead(userId: String, read: Boolean) {
+        memory = memory.copy(
+            chatUnreadOverrides = memory.chatUnreadOverrides + (userId to if (read) 0 else 1),
+        )
+        persist()
+    }
+
+    fun toggleConversationPinned(userId: String): Boolean {
+        val pinned = userId !in memory.pinnedChats
+        memory = memory.copy(
+            pinnedChats = if (pinned) memory.pinnedChats + userId else memory.pinnedChats - userId,
+        )
+        persist()
+        return pinned
+    }
+
+    fun toggleConversationMuted(userId: String): Boolean {
+        val muted = userId !in memory.mutedChats
+        memory = memory.copy(
+            mutedChats = if (muted) memory.mutedChats + userId else memory.mutedChats - userId,
+        )
+        persist()
+        return muted
+    }
+
+    fun markAllConversationsRead() {
+        val overrides = memory.chatUnreadOverrides.toMutableMap()
+        visibleConversations().forEach { overrides[it.user.id] = 0 }
+        memory = memory.copy(chatUnreadOverrides = overrides)
+        persist()
+    }
 
     fun commentsFor(postId: String): List<LocalComment> = memory.comments[postId].orEmpty()
 
@@ -655,6 +696,17 @@ class MofukeySocialState(private val store: KeyValueStore) {
             chatSequence = sequence,
             experience = memory.experience + 1,
         )
+        persist()
+    }
+
+    fun setMessageReaction(userId: String, messageId: String, reactionIndex: Int) {
+        val current = chatMessages(userId).toMutableList()
+        val index = current.indexOfFirst { it.id == messageId }
+        if (index < 0) return
+        val message = current[index]
+        val next = if (message.reactionIndex == reactionIndex) -1 else reactionIndex
+        current[index] = message.copy(reactionIndex = next)
+        memory = memory.copy(chatMessages = memory.chatMessages + (userId to current))
         persist()
     }
 

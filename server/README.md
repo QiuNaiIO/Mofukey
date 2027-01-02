@@ -20,6 +20,7 @@ ADMIN_TOKEN=local-admin-token DATA_FILE=./data.json PORT=3000 node server.js
 - 举报审核：查看举报原因与举报正文，标记已处理、驳回或重新打开
 - 轮播控制：新增、排序、启用/停用、编辑图片、链接、标题和副标题
 - 公开接口：`GET /api/carousel`、`POST /api/reports`、`GET /api/health`
+- 支付订单：`GET /api/payments/methods`、`POST /api/payments/orders`、订单查询 / 同步、演示完成、支付回调应答
 
 ## 管理员接口
 
@@ -51,6 +52,38 @@ curl -X POST https://circle.mofukey.top/api/reports \
   -H 'Content-Type: application/json' \
   -d '{"targetType":"post","targetId":"post-beach","reason":"垃圾广告","content":"具体举报内容","reporter":"mofukey"}'
 ```
+
+## 支付接口
+
+默认 `PAYMENT_MODE=demo`；演示模式会真实生成订单、保存订单和会员权益，但不会向支付通道扣款。线上模式改为 `live` 后，只启用已在环境变量中配置的通道。客户端不会把金额传给服务端，金额以 `server/payments.js` 的商品表为准。
+
+```text
+GET  /api/payments/methods
+POST /api/payments/orders
+GET  /api/payments/orders/:id?token=...
+POST /api/payments/orders/:id/sync?token=...
+POST /api/payments/demo/orders/:id/complete?token=...
+POST /api/payments/webhooks/wechat
+POST /api/payments/webhooks/alipay
+```
+
+回调入口只作应答，不会直接发放权益；权益由服务端向通道查询确认后发放。配置方法见 `.env.example`：
+
+```text
+PAYMENT_MODE=demo
+WECHAT_APP_ID=...
+WECHAT_MCH_ID=...
+WECHAT_MERCHANT_SERIAL_NO=...
+WECHAT_MERCHANT_PRIVATE_KEY_PATH=/secrets/wechat_merchant_key.pem
+WECHAT_NOTIFY_URL=https://<public-host>/api/payments/webhooks/wechat
+ALIPAY_APP_ID=...
+ALIPAY_PRIVATE_KEY_PATH=/secrets/alipay_private_key.pem
+ALIPAY_NOTIFY_URL=https://<public-host>/api/payments/webhooks/alipay
+STRIPE_SECRET_KEY=...
+PUBLIC_BASE_URL=https://<public-host>
+```
+
+微信支付使用 APIv3 Native 下单，客户端拿到 `code_url` 后在微信中完成支付；支付宝使用当面付 precreate；银行卡使用 Stripe Checkout。`WECHAT_MERCHANT_PRIVATE_KEY_PATH` 和支付宝私钥文件通过 Compose 的 `./secrets:/secrets:ro` 只读挂载。正式上线还需要服务端用户鉴权和回调验签，这两项不在当前轻量 JSON 演示后端的范围内。
 
 ## 部署
 

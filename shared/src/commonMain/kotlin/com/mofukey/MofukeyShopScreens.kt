@@ -1,8 +1,11 @@
 package com.mofukey
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,6 +38,7 @@ import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.navigation.MochiBackButton
 import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.prominent
 
@@ -45,6 +49,54 @@ internal fun ShopScreen(
 ) {
     val profile = profileState.profile
     val avatar = rememberProfileImage(profileState.avatarPath)
+    val buyOrEquipFrame: (AvatarFrame) -> Unit = { frame ->
+        val owned = frame.name in profileState.profile.ownedFrames
+        val equipped = profileState.profile.frame == frame
+        when {
+            equipped -> onMessage("当前已佩戴「${frame.label}」")
+            owned -> {
+                profileState.updateProfile { it.copy(frame = frame) }
+                onMessage("已佩戴「${frame.label}」")
+            }
+
+            profileState.profile.coins >= frame.price -> {
+                profileState.updateProfile {
+                    it.copy(
+                        coins = it.coins - frame.price,
+                        ownedFrames = it.ownedFrames + frame.name,
+                        frame = frame,
+                    )
+                }
+                onMessage("已购买并佩戴「${frame.label}」")
+            }
+
+            else -> onMessage("金币不足")
+        }
+    }
+    val buyOrEquipTitle: (ShopTitle) -> Unit = { item ->
+        val owned = item.name in profileState.profile.ownedTitles
+        val equipped = profileState.profile.title == item.name
+        when {
+            equipped -> onMessage("当前称号已是「${item.name}」")
+            owned -> {
+                profileState.updateProfile { it.copy(title = item.name) }
+                onMessage("已佩戴称号「${item.name}」")
+            }
+
+            profileState.profile.coins >= item.price -> {
+                profileState.updateProfile {
+                    it.copy(
+                        coins = it.coins - item.price,
+                        ownedTitles = it.ownedTitles + item.name,
+                        title = item.name,
+                    )
+                }
+                onMessage("已购买并佩戴称号「${item.name}」")
+            }
+
+            else -> onMessage("金币不足")
+        }
+    }
 
     MochiLazyCompactTitleScaffold(
         title = "商店",
@@ -101,77 +153,163 @@ internal fun ShopScreen(
         }
 
         item {
-            MochiListSection(header = "头像框") {
-                AvatarFrame.entries.forEach { frame ->
-                    val owned = frame.name in profile.ownedFrames
-                    val equipped = profile.frame == frame
-                    ShopItemRow(
-                        title = frame.label,
-                        owned = owned,
-                        equipped = equipped,
-                        price = frame.price,
-                        onClick = {
-                            when {
-                                equipped -> onMessage("当前已佩戴「${frame.label}」")
-                                owned -> {
-                                    profileState.updateProfile { it.copy(frame = frame) }
-                                    onMessage("已佩戴「${frame.label}」")
-                                }
-
-                                profile.coins >= frame.price -> {
-                                    profileState.updateProfile {
-                                        it.copy(
-                                            coins = it.coins - frame.price,
-                                            ownedFrames = it.ownedFrames + frame.name,
-                                            frame = frame,
-                                        )
-                                    }
-                                    onMessage("已购买并佩戴「${frame.label}」")
-                                }
-
-                                else -> onMessage("金币不足")
-                            }
-                        },
-                    )
-                }
+            ShopShowcaseSection(
+                title = "头像框",
+                footer = "头像框预览使用你当前的头像。金币购买后会立即佩戴。",
+                count = AvatarFrame.entries.size,
+            ) { index ->
+                val frame = AvatarFrame.entries[index]
+                ShopShowcaseCard(
+                    title = frame.label,
+                    owned = frame.name in profile.ownedFrames,
+                    equipped = profile.frame == frame,
+                    price = frame.price,
+                    onClick = { buyOrEquipFrame(frame) },
+                    preview = {
+                        MofukeyAvatar(
+                            size = 76.dp,
+                            frame = frame,
+                            image = avatar,
+                            imageKey = if (avatar == null) "user_avatar" else null,
+                            initial = profile.displayName,
+                            contentDescription = "头像框 ${frame.label}",
+                        )
+                    },
+                )
             }
         }
 
         item {
-            MochiListSection(header = "称号") {
-                ShopTitles.forEach { item ->
-                    val owned = item.name in profile.ownedTitles
-                    val equipped = profile.title == item.name
-                    ShopItemRow(
-                        title = item.name,
-                        owned = owned,
-                        equipped = equipped,
-                        price = item.price,
-                        onClick = {
-                            when {
-                                equipped -> onMessage("当前称号已是「${item.name}」")
-                                owned -> {
-                                    profileState.updateProfile { it.copy(title = item.name) }
-                                    onMessage("已佩戴称号「${item.name}」")
-                                }
+            ShopShowcaseSection(
+                title = "称号",
+                footer = "称号预览会显示在个人主页和资料页。",
+                count = ShopTitles.size,
+            ) { index ->
+                val item = ShopTitles[index]
+                ShopShowcaseCard(
+                    title = item.name,
+                    owned = item.name in profile.ownedTitles,
+                    equipped = profile.title == item.name,
+                    price = item.price,
+                    onClick = { buyOrEquipTitle(item) },
+                    preview = { TitleBadge(item.name) },
+                )
+            }
+        }
+    }
+}
 
-                                profile.coins >= item.price -> {
-                                    profileState.updateProfile {
-                                        it.copy(
-                                            coins = it.coins - item.price,
-                                            ownedTitles = it.ownedTitles + item.name,
-                                            title = item.name,
-                                        )
-                                    }
-                                    onMessage("已购买并佩戴称号「${item.name}」")
-                                }
-
-                                else -> onMessage("金币不足")
-                            }
-                        },
-                    )
+@Composable
+private fun ShopShowcaseSection(
+    title: String,
+    footer: String? = null,
+    count: Int,
+    each: @Composable (Int) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+    ) {
+        Text(
+            text = title,
+            style = MochiTheme.textStyles.titleLarge.prominent(),
+            color = MochiTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+        )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columns = if (maxWidth >= 520.dp) 3 else 2
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                (0 until count).toList().chunked(columns).forEach { rowIndices ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        rowIndices.forEach { index ->
+                            Box(Modifier.weight(1f)) { each(index) }
+                        }
+                        repeat(columns - rowIndices.size) {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
                 }
             }
+        }
+        if (footer != null) {
+            Text(
+                text = footer,
+                style = MochiTheme.textStyles.footnote,
+                color = MochiTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ShopShowcaseCard(
+    title: String,
+    owned: Boolean,
+    equipped: Boolean,
+    price: Int,
+    onClick: () -> Unit,
+    preview: @Composable () -> Unit,
+) {
+    MochiListCard(
+        showDividers = false,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MochiRoundedRectangle(22.dp))
+            .clickable(onClick = onClick),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(104.dp)
+                    .clip(MochiRoundedRectangle(18.dp))
+                    .background(MochiTheme.colorScheme.surfaceContainerLow),
+                contentAlignment = Alignment.Center,
+            ) {
+                preview()
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = title,
+                style = MochiTheme.textStyles.navTitle.prominent(),
+                color = MochiTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = when {
+                    equipped -> "使用中"
+                    owned -> "已拥有"
+                    price == 0 -> "免费"
+                    else -> "需要 $price 金币"
+                },
+                style = MochiTheme.textStyles.footnote,
+                color = MochiTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(8.dp))
+            MochiChip(
+                label = when {
+                    equipped -> "使用中"
+                    owned -> "使用"
+                    price == 0 -> "领取"
+                    else -> "$price 金币"
+                },
+                selected = equipped,
+                showCheck = equipped,
+                onClick = onClick,
+            )
         }
     }
 }
@@ -210,7 +348,7 @@ private fun ShopItemRow(
 internal fun ProfileEditScreen(
     authState: MofukeyAuthState,
     profileState: MofukeyProfileState,
-    onOpenShop: () -> Unit,
+    onOpenMembership: () -> Unit,
     onMessage: (String) -> Unit,
 ) {
     val profile = profileState.profile
@@ -417,7 +555,7 @@ internal fun ProfileEditScreen(
                         subtitle = "开通会员后自动显示",
                         leading = { MochiLucideIcon("crown") },
                         chevron = true,
-                        onClick = onOpenShop,
+                        onClick = onOpenMembership,
                     )
                 }
             }

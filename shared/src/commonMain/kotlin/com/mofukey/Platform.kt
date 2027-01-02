@@ -63,6 +63,16 @@ interface PlatformBackend {
         content: String,
         reporter: String,
     ): Boolean
+
+    suspend fun paymentMethods(): String?
+
+    suspend fun createPaymentOrder(payload: String): String?
+
+    suspend fun fetchPaymentOrder(orderId: String, token: String): String?
+
+    suspend fun syncPaymentOrder(orderId: String, token: String): String?
+
+    suspend fun completeDemoPayment(orderId: String, token: String): String?
 }
 
 interface PlatformImages {

@@ -56,6 +56,8 @@ data class ConversationInfo(
     val preview: String,
     val time: String,
     val unread: Int = 0,
+    val pinned: Boolean = false,
+    val muted: Boolean = false,
 )
 
 internal val LinZhixia = SocialUser(
@@ -230,6 +232,7 @@ internal val DefaultDynamicNotices = listOf(
     DynamicNotice(
         id = "notice-lin-1",
         authorId = "linzhixia",
+        postId = "post-beach",
         title = "林知夏 更新了动态",
         summary = "傍晚沿着海岸线走了一段，浪声把一整天的嘈杂都慢慢盖过去了。",
         timeLabel = "12 分钟前",
@@ -237,6 +240,7 @@ internal val DefaultDynamicNotices = listOf(
     DynamicNotice(
         id = "notice-lin-2",
         authorId = "linzhixia",
+        postId = "post-night",
         title = "你追更的 林知夏 有新内容",
         summary = "夜晚的桥和水面把光拉得很长。散步到不想回家。",
         timeLabel = "昨天 22:40",

@@ -104,6 +104,7 @@ data class LocalPost(
 data class DynamicNotice(
     val id: String,
     val authorId: String? = null,
+    val postId: String? = null,
     val title: String,
     val summary: String,
     val timeLabel: String,
@@ -137,6 +138,7 @@ data class ChatMessage(
     val attachments: List<ChatAttachment> = emptyList(),
     val replyToSender: String? = null,
     val replyToText: String? = null,
+    val reactionIndex: Int = -1,
 )
 
 object MofukeyLevels {
@@ -187,6 +189,9 @@ data class SocialMemory(
     val draftBoardId: String? = null,
     val chatMessages: Map<String, List<ChatMessage>> = emptyMap(),
     val chatSequence: Int = 0,
+    val pinnedChats: Set<String> = emptySet(),
+    val mutedChats: Set<String> = emptySet(),
+    val chatUnreadOverrides: Map<String, Int> = emptyMap(),
     val postSequence: Int = 0,
 )
 

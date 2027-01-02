@@ -43,6 +43,7 @@ import androidx.exifinterface.media.ExifInterface
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import java.security.MessageDigest
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -106,6 +107,12 @@ class AndroidPlatformImages(private val context: Context) : PlatformImages {
                     "post_video" -> R.drawable.post_video
                     "app_logo" -> R.drawable.app_logo
                     "user_avatar" -> R.drawable.user_avatar
+                    "contributor_top_xiaoshi" -> R.drawable.contributor_top_xiaoshi
+                    "contributor_feice11" -> R.drawable.contributor_feice11
+                    "contributor_aliencodingjava" -> R.drawable.contributor_aliencodingjava
+                    "contributor_movtery" -> R.drawable.contributor_movtery
+                    "contributor_xenith198" -> R.drawable.contributor_xenith198
+                    "contributor_yushu789" -> R.drawable.contributor_yushu789
                     else -> null
                 }
                 res?.let { BitmapFactory.decodeResource(context.resources, it)?.asImageBitmap() }
@@ -240,6 +247,55 @@ class AndroidBackend : PlatformBackend {
             connection?.disconnect()
         }
     }
+
+    private suspend fun request(method: String, path: String, payload: String? = null): String? =
+        withContext(Dispatchers.IO) {
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (URL("https://$MofukeyBackendDomain$path").openConnection() as HttpURLConnection).apply {
+                    requestMethod = method
+                    connectTimeout = 8_000
+                    readTimeout = 10_000
+                    if (payload != null) {
+                        doOutput = true
+                        setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    }
+                }
+                if (payload != null) {
+                    connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                }
+                val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+                stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+            } catch (_: Throwable) {
+                null
+            } finally {
+                connection?.disconnect()
+            }
+        }
+
+    override suspend fun paymentMethods(): String? =
+        request("GET", "/api/payments/methods")
+
+    override suspend fun createPaymentOrder(payload: String): String? =
+        request("POST", "/api/payments/orders", payload)
+
+    override suspend fun fetchPaymentOrder(orderId: String, token: String): String? =
+        request(
+            "GET",
+            "/api/payments/orders/${URLEncoder.encode(orderId, "UTF-8")}?token=${URLEncoder.encode(token, "UTF-8")}",
+        )
+
+    override suspend fun syncPaymentOrder(orderId: String, token: String): String? =
+        request(
+            "POST",
+            "/api/payments/orders/${URLEncoder.encode(orderId, "UTF-8")}/sync?token=${URLEncoder.encode(token, "UTF-8")}",
+        )
+
+    override suspend fun completeDemoPayment(orderId: String, token: String): String? =
+        request(
+            "POST",
+            "/api/payments/demo/orders/${URLEncoder.encode(orderId, "UTF-8")}/complete?token=${URLEncoder.encode(token, "UTF-8")}",
+        )
 }
 
 class AndroidAppInfo(private val context: Context) : PlatformAppInfo {

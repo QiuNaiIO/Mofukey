@@ -17,6 +17,6 @@
 
 ## 开源项目
 
-- [Mochi Compose](https://github.com/feice11/mochi-compose) — 界面组件与交互
+- [Mochi Compose](https://github.com/QiuNaiIO/mochi-compose) — 界面组件与交互
 - [Jetpack Compose](https://developer.android.com/jetpack/compose) / [Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform) — Android 与桌面共享界面
 - [Lucide](https://github.com/lucide-icons/lucide) — 矢量图标

@@ -6,7 +6,7 @@ ENV PORT=3000
 ENV DATA_FILE=/app/data.json
 
 COPY package.json ./
-COPY server.js data.json ./
+COPY server.js payments.js data.json ./
 COPY public ./public
 
 EXPOSE 3000

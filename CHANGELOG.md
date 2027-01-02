@@ -2,6 +2,47 @@
 
 ![Mofukey 预览](https://raw.githubusercontent.com/QiuNaiIO/Mofukey/main/docs/release-preview.png)
 
+## v0.2.0 - 2027-01-02
+
+![Mofukey v0.2.0 更新公告](https://raw.githubusercontent.com/QiuNaiIO/Mofukey/main/docs/releases/v0.2.0.png)
+
+### Added
+
+- 接入 QiuNaiIO/mochi-compose 0.8.8：主题、玻璃、列表、消息、输入栏、表情回应、长按预览和动画组件全部按最新组件库 API 使用。
+- 主题页补齐组件库主题能力：明暗模式、四套外观、纯黑背景、带色表面、列表样式、Material 3 控件、衬线标题、液态玻璃开关与风格、自动明暗适配、玻璃染色、融合间距、顶栏滚动边缘、图形档位、GLSL 和旧系统完整折射。
+- 会员支付：微信支付 Native、支付宝当面付、Stripe Checkout 银行卡；客户端订单流程与后台订单/权益接口已接通，并保留显式的本地演示开通。
+- 独立搜索页：顶部搜索框，热点搜索、推荐圈子、推荐用户和动态/用户/圈子搜索结果。
+- 商店改为展示框卡片：头像框使用真实头像预览，称号使用称号徽章预览；窄屏两列、宽屏三列。
+- 私信聊天信息页：免打扰、置顶、消息数量、图片与视频、聊天外观入口；点击联系人进入主页。
+- 会话列表支持左右滑操作：标记已读 / 未读、置顶、免打扰，以及全部标为已读。
+- 聊天消息长按：组件库分离式预览、表情回应条、回复 / 复制菜单，并使用消息列表插入动画和滚动条。
+
+### Changed
+
+- 聊天页改为组件库“消息输入栏 / 聊天气泡”布局：标准 `MochiMessageBubble`、引用块、接收方发送者、末条已读状态，不再使用气泡外头像和逐条时间。
+- 聊天页向左滑进入聊天信息；聊天外观可跳转到主题页统一设置。
+- 消息页“动态”通知跳转到对应帖子；@我的 / 评论 / 赞的每条互动跳转到对应帖子，并显示来源提示。
+- 关于页项目链接改为 `https://github.com/QiuNaiIO/mochi-compose`。
+- 编辑资料中的会员入口改为打开会员页。
+- 搜索按钮不再原位展开，改为新页面。
+- 发布插画中四颗贡献者头像旁改为 GitHub 用户名，使用 QiuNaiIO、top-xiaoshi、feice11、MovTery。
+
+### Fixed
+
+- Android 贡献者头像加载补齐 6 个 `contributor_*` 资源，修复鸣谢软麻薯只显示部分头像的问题。
+
+### Server
+
+- 新增 `/api/payments/methods`、订单创建、订单查询 / 同步、演示完成、支付回调应答等接口。
+- 默认 `PAYMENT_MODE=demo`；切换 `live` 并配置微信 / 支付宝 / Stripe 商户参数后启用真实下单与查单。商户密钥只通过环境变量或只读 secrets 挂载，不写入仓库。
+
+### Verified
+
+- Android `:app:compileDebugKotlin`、`:app:assembleDebug` 构建成功。
+- 桌面测试与 `:desktopApp:createDistributable` 构建成功。
+- 支付后端 demo 闭环验证：创建订单 → 模拟完成 → 查询已履约 → 写入权益。
+- 桌面实机预览：搜索页、完整主题页、商店展示框、会话左滑、聊天信息页、气泡布局、长按预览、支付方式弹窗。
+
 ## v0.1.9 - 2027-01-02
 
 ![Mofukey v0.1.9 更新公告插画](https://raw.githubusercontent.com/QiuNaiIO/Mofukey/main/docs/releases/v0.1.9.png)

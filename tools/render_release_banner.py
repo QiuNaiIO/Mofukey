@@ -28,24 +28,28 @@ CREAM = (249, 249, 243)
 THEMES = [
     {
         "name": "Mochi",
+        "login": "QiuNaiIO",
         "rim": (140, 198, 174),
         "soft": (225, 242, 233),
         "avatar": "user_avatar.jpg",
     },
     {
         "name": "Material 3",
+        "login": "top-xiaoshi",
         "rim": (180, 164, 228),
         "soft": (239, 234, 250),
         "avatar": "contributor_top_xiaoshi.jpg",
     },
     {
         "name": "iOS",
+        "login": "feice11",
         "rim": (119, 184, 234),
         "soft": (227, 242, 252),
         "avatar": "contributor_feice11.jpg",
     },
     {
         "name": "Nothing",
+        "login": "MovTery",
         "rim": (60, 62, 68),
         "soft": (235, 235, 233),
         "avatar": "contributor_movtery.jpg",
@@ -195,6 +199,8 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--version", required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--subtitle", default="四套主题 · 软麻薯鸣谢")
+    parser.add_argument("--library-version", default="0.8.8")
     args = parser.parse_args()
 
     canvas = Image.new("RGBA", (W, H), CREAM + (255,))
@@ -251,9 +257,19 @@ def main() -> None:
     draw.text((470, 200), "MOFUKEY", font=latin_bold(108), fill=INK)
     version_face = latin_bold(35)
     draw_pill(draw, 474, 355, f"v{args.version}", version_face, GREEN, (255, 255, 255), pad_x=28, pad_y=14)
-    draw.text((470, 445), "四套主题 · 软麻薯鸣谢", font=bold(52), fill=INK)
+    draw.text((470, 445), args.subtitle, font=bold(52), fill=INK)
     draw.text((474, 530), "Mochi  ·  Material 3  ·  iOS  ·  Nothing", font=latin_regular(28), fill=MUTED)
-    draw_pill(draw, 474, 620, "Mochi Compose 0.8.5", latin_bold(25), GREEN_SOFT, GREEN, pad_x=22, pad_y=12)
+    draw_pill(
+        draw,
+        474,
+        620,
+        f"Mochi Compose {args.library_version}",
+        latin_bold(25),
+        GREEN_SOFT,
+        GREEN,
+        pad_x=22,
+        pad_y=12,
+    )
 
     # Bamboo skewer with four theme mochi avatars
     top = (1372, 145)
@@ -294,7 +310,7 @@ def main() -> None:
         hd.ellipse((cx - 59, cy - 67, cx - 10, cy - 39), fill=(255, 255, 255, 90))
         canvas.alpha_composite(highlight.filter(ImageFilter.GaussianBlur(5)))
         draw = ImageDraw.Draw(canvas)
-        draw_label(canvas, draw, cx, cy, theme["name"], theme)
+        draw_label(canvas, draw, cx, cy, theme["login"], theme)
 
     output = args.output
     output.parent.mkdir(parents=True, exist_ok=True)

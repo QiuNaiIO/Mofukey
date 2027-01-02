@@ -24,12 +24,12 @@ java {
 }
 
 dependencies {
-    implementation("io.github.feice11:mochi-compose:0.8.5")
-    implementation("io.github.feice11:mochi-icons:0.8.5")
-    implementation("io.github.feice11:mochi-markdown:0.8.5")
-    implementation("io.github.feice11:mochi-m3:0.8.5")
-    implementation("io.github.feice11:mochi-ios:0.8.5")
-    implementation("io.github.feice11:mochi-nothing:0.8.5")
+    implementation("io.github.feice11:mochi-compose:0.8.8")
+    implementation("io.github.feice11:mochi-icons:0.8.8")
+    implementation("io.github.feice11:mochi-markdown:0.8.8")
+    implementation("io.github.feice11:mochi-m3:0.8.8")
+    implementation("io.github.feice11:mochi-ios:0.8.8")
+    implementation("io.github.feice11:mochi-nothing:0.8.8")
     implementation("org.jetbrains.kotlinx:kotlinx-collections-immutable:0.5.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")

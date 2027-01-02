@@ -73,6 +73,7 @@ import ui.feice.mochi.shape.MochiCapsule
 import ui.feice.mochi.theme.MochiGlassStyle
 import ui.feice.mochi.theme.MochiGraphicsLevel
 import ui.feice.mochi.theme.MochiDefaults
+import ui.feice.mochi.theme.MochiListStyle
 import ui.feice.mochi.theme.MochiLookScope
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.MochiTopBarStyle
@@ -86,6 +87,7 @@ private val GlassLabels = persistentListOf("标准", "厚实", "毛玻璃")
 private val TopBarLabels = persistentListOf("渐变模糊", "毛玻璃", "实心渐隐", "半透明渐隐")
 private val GraphicsLabels = persistentListOf("省电", "平衡", "增强")
 private val TabLabelLabels = persistentListOf("完整标签", "仅选中文字", "仅图标")
+private val ListStyleLabels = persistentListOf("合并卡片", "分开卡片")
 
 @Composable
 internal fun MeScreen(
@@ -934,6 +936,8 @@ internal fun ThemeScreen(
     onMessage: (String) -> Unit,
 ) {
     val settings = settingsState.settings
+    val glassEnabled = settings.effectiveGlassEnabled
+    val tintEnabled = settings.effectiveGlassTintEnabled
     var confirmReset by remember { mutableStateOf(false) }
 
     MochiLazyCompactTitleScaffold(
@@ -952,14 +956,14 @@ internal fun ThemeScreen(
                     color = MochiTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = "四套主题直接取自 Mochi 组件库，自定义主题色已关闭。",
+                    text = "四套主题直接取自 Mochi 组件库，自定义主题色已关闭；切换主题会回到该主题的默认材质。",
                     style = MochiTheme.textStyles.footnote,
                     color = MochiTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(10.dp))
                 ThemePresetPicker(
                     selected = settings.look,
-                    onSelect = { look -> settingsState.update { it.copy(look = look) } },
+                    onSelect = { look -> settingsState.update { it.selectLook(look) } },
                 )
             }
         }
@@ -973,6 +977,254 @@ internal fun ThemeScreen(
                         settingsState.update {
                             it.copy(appearance = AppearanceMode.entries[index])
                         }
+                    },
+                )
+                MochiListRow(
+                    title = "深色纯黑背景",
+                    subtitle = "覆盖当前外观的深色画布；切换主题后跟随该主题默认值",
+                    trailing = {
+                        MochiSwitch(
+                            checked = settings.effectivePureBlackDark,
+                            onCheckedChange = { enabled ->
+                                settingsState.update { it.copy(pureBlackDark = enabled) }
+                            },
+                        )
+                    },
+                )
+                if (settings.look == MofukeyThemePreset.Mochi || settings.look == MofukeyThemePreset.Material) {
+                    MochiListRow(
+                        title = "带色表面",
+                        subtitle = "浅色页面和卡片使用主题色调",
+                        trailing = {
+                            MochiSwitch(
+                                checked = settings.effectiveTonalSurfaces,
+                                onCheckedChange = { enabled ->
+                                    settingsState.update { it.copy(tonalSurfaces = enabled) }
+                                },
+                            )
+                        },
+                    )
+                }
+            }
+        }
+
+        item {
+            MochiListSection(
+                header = "列表",
+                footer = "列表样式由当前组件库外观提供，也可以单独覆盖。",
+            ) {
+                MochiListPickerRow(
+                    title = "列表样式",
+                    options = ListStyleLabels,
+                    selectedIndex = if (settings.effectiveListStyle == MochiListStyle.Grouped) 0 else 1,
+                    onSelect = { index ->
+                        settingsState.update {
+                            it.copy(listStyle = MochiListStyle.entries[index])
+                        }
+                    },
+                )
+            }
+        }
+
+        item {
+            MochiListSection(
+                header = "控件与字体",
+                footer = "使用组件库自带的 Material 3 控件外观和衬线标题样式；切换主题后恢复该主题默认值。",
+            ) {
+                MochiListRow(
+                    title = "Material 3 控件",
+                    subtitle = "开关、滑块和勾选框使用 Material 3 外观",
+                    trailing = {
+                        MochiSwitch(
+                            checked = settings.effectiveM3Controls,
+                            onCheckedChange = { enabled ->
+                                settingsState.update { it.copy(m3Controls = enabled) }
+                            },
+                        )
+                    },
+                )
+                MochiListRow(
+                    title = "衬线标题",
+                    subtitle = "标题使用组件库提供的衬线字阶",
+                    trailing = {
+                        MochiSwitch(
+                            checked = settings.serifDisplay,
+                            onCheckedChange = { enabled ->
+                                settingsState.update { it.copy(serifDisplay = enabled) }
+                            },
+                        )
+                    },
+                )
+            }
+        }
+
+        item {
+            MochiListSection(
+                header = "液态玻璃",
+                footer = "玻璃用于标签栏、菜单、弹窗和栏内控件；正文卡片保持实色。切换组件库主题会恢复该主题的玻璃默认值。",
+            ) {
+                MochiListRow(
+                    title = "启用液态玻璃",
+                    subtitle = "使用当前组件库外观的玻璃材质",
+                    trailing = {
+                        MochiSwitch(
+                            checked = glassEnabled,
+                            onCheckedChange = { enabled ->
+                                settingsState.update { it.copy(glassEnabled = enabled) }
+                            },
+                        )
+                    },
+                )
+                MochiListPickerRow(
+                    title = "玻璃风格",
+                    options = GlassLabels,
+                    selectedIndex = settings.effectiveGlassStyle.ordinal,
+                    enabled = glassEnabled,
+                    onSelect = { index ->
+                        settingsState.update {
+                            it.copy(glassStyle = MochiGlassStyle.entries[index])
+                        }
+                    },
+                )
+                MochiListRow(
+                    title = "自动适配明暗",
+                    subtitle = "根据背后亮度翻转玻璃和文字的明暗",
+                    enabled = glassEnabled,
+                    trailing = {
+                        MochiSwitch(
+                            checked = settings.effectiveGlassAdaptive,
+                            onCheckedChange = { enabled ->
+                                settingsState.update { it.copy(glassAdaptive = enabled) }
+                            },
+                            enabled = glassEnabled,
+                        )
+                    },
+                )
+                MochiListRow(
+                    title = "玻璃染色",
+                    subtitle = "关闭时保持中性玻璃",
+                    enabled = glassEnabled,
+                    trailing = {
+                        MochiSwitch(
+                            checked = tintEnabled,
+                            onCheckedChange = { enabled ->
+                                settingsState.update { it.copy(glassTintEnabled = enabled) }
+                            },
+                            enabled = glassEnabled,
+                        )
+                    },
+                )
+                if (glassEnabled && tintEnabled) {
+                    MochiListRow(
+                        title = "染色颜色",
+                        subtitle = "透明度控制染色层强度",
+                        trailing = {
+                            MochiColorWell(
+                                color = Color(settings.effectiveGlassTintArgb),
+                                onColorChange = { color ->
+                                    settingsState.update { it.copy(glassTintArgb = color.toArgb()) }
+                                },
+                                title = "玻璃染色",
+                                supportsAlpha = true,
+                            )
+                        },
+                    )
+                }
+                MochiListSliderRow(
+                    value = settings.effectiveGlassSpacing,
+                    onValueChange = { value ->
+                        settingsState.update(persist = false) { it.copy(glassSpacing = value) }
+                    },
+                    valueRange = 0f..16f,
+                    enabled = glassEnabled,
+                    title = "融合间距",
+                    valueText = "${settings.effectiveGlassSpacing.roundToInt()} dp",
+                    onValueChangeFinished = { settingsState.persist() },
+                )
+            }
+        }
+
+        item {
+            MochiListSection(
+                header = "顶栏滚动边缘",
+                footer = "内容滚到顶栏下方时使用的模糊或渐隐方式。",
+            ) {
+                MochiListRow(
+                    title = "启用滚动边缘",
+                    trailing = {
+                        MochiSwitch(
+                            checked = settings.effectiveScrollEdgeEnabled,
+                            onCheckedChange = { enabled ->
+                                settingsState.update { it.copy(scrollEdgeEnabled = enabled) }
+                            },
+                        )
+                    },
+                )
+                MochiListPickerRow(
+                    title = "边缘样式",
+                    options = TopBarLabels,
+                    selectedIndex = settings.effectiveScrollEdgeStyle.ordinal,
+                    enabled = settings.effectiveScrollEdgeEnabled,
+                    onSelect = { index ->
+                        settingsState.update {
+                            it.copy(scrollEdgeStyle = MochiTopBarStyle.entries[index])
+                        }
+                    },
+                )
+            }
+        }
+
+        item {
+            MochiListSection(
+                header = "图形与着色器",
+                footer = "更高的图形档位会带来更完整的玻璃与融合效果，也会增加耗电。",
+            ) {
+                MochiListPickerRow(
+                    title = "图形档位",
+                    options = GraphicsLabels,
+                    selectedIndex = settings.graphicsLevel.ordinal,
+                    onSelect = { index ->
+                        settingsState.update {
+                            it.copy(graphicsLevel = MochiGraphicsLevel.entries[index])
+                        }
+                    },
+                )
+                MochiListRow(
+                    title = "GLSL 着色器",
+                    subtitle = "允许设备使用自定义玻璃与融合效果",
+                    trailing = {
+                        MochiSwitch(
+                            checked = settings.glslEnabled,
+                            onCheckedChange = { enabled ->
+                                settingsState.update { it.copy(glslEnabled = enabled) }
+                            },
+                        )
+                    },
+                )
+                MochiListRow(
+                    title = "强制 GLSL 对照",
+                    subtitle = "Android 13 及以上用 GLSL 对照 AGSL",
+                    enabled = settings.glslEnabled,
+                    trailing = {
+                        MochiSwitch(
+                            checked = settings.forceGlsl,
+                            onCheckedChange = { enabled ->
+                                settingsState.update { it.copy(forceGlsl = enabled) }
+                            },
+                            enabled = settings.glslEnabled,
+                        )
+                    },
+                )
+                MochiListRow(
+                    title = "旧系统完整折射",
+                    subtitle = "Android 10–12 的玻璃启用完整折射，功耗更高",
+                    trailing = {
+                        MochiSwitch(
+                            checked = settings.legacyFullLiquidGlass,
+                            onCheckedChange = { enabled ->
+                                settingsState.update { it.copy(legacyFullLiquidGlass = enabled) }
+                            },
+                        )
                     },
                 )
             }
@@ -1319,10 +1571,10 @@ internal fun AboutScreen(updateState: MofukeyUpdateState) {
                 )
                 MochiListRow(
                     title = "Mochi Compose",
-                    subtitle = "github.com/feice11/mochi-compose",
+                    subtitle = "github.com/QiuNaiIO/mochi-compose",
                     leading = { MochiLucideIcon("palette") },
                     chevron = true,
-                    onClick = { open("https://github.com/feice11/mochi-compose") },
+                    onClick = { open("https://github.com/QiuNaiIO/mochi-compose") },
                 )
             }
         }

@@ -104,6 +104,8 @@ import ui.feice.mochi.list.MochiListCard
 import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
+import ui.feice.mochi.list.MochiSwipeAction
+import ui.feice.mochi.list.MochiSwipeRow
 import ui.feice.mochi.navigation.LocalMochiBottomBarInset as TabBarInset
 import ui.feice.mochi.navigation.MochiBackButton
 import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
@@ -120,23 +122,16 @@ internal fun HomeScreen(
     state: MofukeyAppState,
     isActive: Boolean,
     onCreatePost: () -> Unit,
+    onOpenSearch: () -> Unit,
     onOpenOfficialMessages: () -> Unit,
     onOpenProfile: (String) -> Unit,
     onOpenPost: (String) -> Unit,
     onOpenMedia: (String, Int) -> Unit,
     onMessage: (String) -> Unit,
 ) {
-    var searchOpen by rememberSaveable { mutableStateOf(false) }
-    var query by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
     var scrollDirection by remember { mutableIntStateOf(0) }
     var fabVisible by remember { mutableStateOf(true) }
-    LaunchedEffect(isActive) {
-        if (!isActive) {
-            searchOpen = false
-            query = ""
-        }
-    }
     LaunchedEffect(listState) {
         var previousIndex = listState.firstVisibleItemIndex
         var previousOffset = listState.firstVisibleItemScrollOffset
@@ -163,13 +158,7 @@ internal fun HomeScreen(
     val profile = state.profile.profile
     val avatarPath = state.profile.avatarPath
     val experience = state.social.memory.experience
-    val visiblePosts = state.social.allPosts(profile, avatarPath, experience).filter { post ->
-        !searchOpen ||
-            query.isBlank() ||
-            post.text.contains(query, ignoreCase = true) ||
-            post.user.name.contains(query, ignoreCase = true) ||
-            post.user.title.orEmpty().contains(query, ignoreCase = true)
-    }
+    val visiblePosts = state.social.allPosts(profile, avatarPath, experience)
 
     Box(Modifier.fillMaxSize()) {
         RootPage(
@@ -177,38 +166,20 @@ internal fun HomeScreen(
             listState = listState,
             contentSpacing = 14.dp,
             actions = {
-                MochiRoomVisibility(
-                    visible = searchOpen,
-                    axis = MochiRoomAxis.Horizontal,
-                ) {
-                    MochiSearchBar(
-                        query = query,
-                        onQueryChange = { query = it },
-                        modifier = Modifier.width(210.dp),
-                        placeholder = "搜索动态、用户或 ID",
-                        height = 44.dp,
-                        onCancel = {
-                            searchOpen = false
-                            query = ""
-                        },
-                    )
-                }
-                if (!searchOpen) {
-                    MochiBarGroup {
-                        MochiBarGroupItem(
-                            onClick = { searchOpen = true },
-                            navId = "home.search",
-                            contentKey = "search",
-                        ) {
-                            MochiLucideIcon("search", size = 22.dp, contentDescription = "搜索")
-                        }
-                        MochiBarGroupItem(
-                            onClick = onOpenOfficialMessages,
-                            navId = "home.official",
-                            contentKey = "offical-messages",
-                        ) {
-                            MochiLucideIcon("bell", size = 22.dp, contentDescription = "官方消息")
-                        }
+                MochiBarGroup {
+                    MochiBarGroupItem(
+                        onClick = onOpenSearch,
+                        navId = "home.search",
+                        contentKey = "search",
+                    ) {
+                        MochiLucideIcon("search", size = 22.dp, contentDescription = "搜索")
+                    }
+                    MochiBarGroupItem(
+                        onClick = onOpenOfficialMessages,
+                        navId = "home.official",
+                        contentKey = "offical-messages",
+                    ) {
+                        MochiLucideIcon("bell", size = 22.dp, contentDescription = "官方消息")
                     }
                 }
             },
@@ -313,10 +284,12 @@ private fun SearchUserRow(user: SocialUser, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SearchPostRow(post: FeedPost) {
+private fun SearchPostRow(post: FeedPost, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(MochiRoundedRectangle(14.dp))
+            .clickable(onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 6.dp),
         verticalAlignment = Alignment.Top,
     ) {
@@ -408,6 +381,162 @@ private fun SearchPopup(
         }
     }
 }
+
+@Composable
+internal fun SearchScreen(
+    state: MofukeyAppState,
+    onOpenProfile: (String) -> Unit,
+    onOpenPost: (String) -> Unit,
+    onOpenBoard: (String) -> Unit,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val profile = state.profile.profile
+    val me = profile.toSocialUser(
+        avatarPath = state.profile.avatarPath,
+        handle = state.auth.currentHandle.orEmpty(),
+        experience = state.social.memory.experience,
+        numericId = state.auth.currentNumericId,
+    )
+    val users = (listOf(me) + SampleUsers).distinctBy { it.id }
+    val posts = state.social.allPosts(profile, state.profile.avatarPath)
+    val trimmed = query.trim()
+    val userResults = if (trimmed.isBlank()) {
+        users.take(5)
+    } else {
+        users.filter {
+            it.name.contains(trimmed, ignoreCase = true) ||
+                it.handle.contains(trimmed, ignoreCase = true) ||
+                it.title.orEmpty().contains(trimmed, ignoreCase = true)
+        }
+    }
+    val postResults = if (trimmed.isBlank()) {
+        emptyList()
+    } else {
+        posts.filter {
+            it.text.contains(trimmed, ignoreCase = true) ||
+                it.user.name.contains(trimmed, ignoreCase = true)
+        }
+    }
+    val boardResults = if (trimmed.isBlank()) {
+        Boards.take(4)
+    } else {
+        Boards.filter {
+            it.name.contains(trimmed, ignoreCase = true) ||
+                it.description.contains(trimmed, ignoreCase = true)
+        }
+    }
+
+    MochiLazyCompactTitleScaffold(
+        title = "搜索",
+        navigationIcon = { MochiBackButton() },
+        contentSpacing = 16.dp,
+    ) {
+        item {
+            MochiSearchBar(
+                query = query,
+                onQueryChange = { query = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                placeholder = "搜索动态、用户或圈子",
+                onCancel = { query = "" },
+            )
+        }
+
+        if (trimmed.isBlank()) {
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SearchSectionLabel("热点搜索")
+                    MochiChipGroup(
+                        wrap = true,
+                        contentPadding = PaddingValues(0.dp),
+                    ) {
+                        HotSearches.forEach { term ->
+                            MochiChip(
+                                label = term,
+                                selected = false,
+                                onClick = { query = term },
+                            )
+                        }
+                    }
+                }
+            }
+            item {
+                MochiListSection(header = "推荐圈子") {
+                    boardResults.forEach { board ->
+                        MochiListRow(
+                            title = board.name,
+                            subtitle = "${board.members} 成员",
+                            leading = { MochiLucideIcon("compass") },
+                            chevron = true,
+                            onClick = { onOpenBoard(board.id) },
+                        )
+                    }
+                }
+            }
+            item {
+                MochiListSection(header = "推荐用户") {
+                    userResults.forEach { user ->
+                        SearchUserRow(user = user, onClick = { onOpenProfile(user.id) })
+                    }
+                }
+            }
+        } else {
+            if (userResults.isEmpty() && postResults.isEmpty() && boardResults.isEmpty()) {
+                item {
+                    MochiEmptyState(
+                        title = "没有找到相关内容",
+                        message = "换一个关键词，或者试试下面的推荐搜索。",
+                    )
+                }
+            } else {
+                if (userResults.isNotEmpty()) {
+                    item {
+                        MochiListSection(header = "用户") {
+                            userResults.forEach { user ->
+                                SearchUserRow(user = user, onClick = { onOpenProfile(user.id) })
+                            }
+                        }
+                    }
+                }
+                if (postResults.isNotEmpty()) {
+                    item {
+                        MochiListSection(header = "动态") {
+                            postResults.take(8).forEach { post ->
+                                SearchPostRow(
+                                    post = post,
+                                    onClick = { onOpenPost(post.id) },
+                                )
+                            }
+                        }
+                    }
+                }
+                if (boardResults.isNotEmpty()) {
+                    item {
+                        MochiListSection(header = "圈子") {
+                            boardResults.forEach { board ->
+                                MochiListRow(
+                                    title = board.name,
+                                    subtitle = board.description,
+                                    leading = { MochiLucideIcon("compass") },
+                                    chevron = true,
+                                    onClick = { onOpenBoard(board.id) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val HotSearches = listOf("旅行与摄影", "九宫格", "Mochi", "林知夏", "海边", "摄影")
 
 @Composable
 private fun BannerCarousel() {
@@ -1602,38 +1731,46 @@ internal fun BoardDetailScreen(
     }
 }
 
+internal data class InteractionItem(
+    val id: String,
+    val actorId: String?,
+    val text: String,
+    val postId: String,
+    val timeLabel: String = "刚刚",
+)
+
 internal enum class InteractionKind(
     val key: String,
     val title: String,
     val icon: String,
-    val lines: List<String>,
+    val items: List<InteractionItem>,
 ) {
     Mentions(
         key = "mentions",
         title = "@我的",
         icon = "at-sign",
-        lines = listOf(
-            "林知夏在回复中提到了你",
-            "周予安在动态中 @ 了你",
+        items = listOf(
+            InteractionItem("mention-lin", "linzhixia", "林知夏在回复中提到了你", "post-beach", "刚刚"),
+            InteractionItem("mention-zhou", "zhouyuan", "周予安在动态中 @ 了你", "post-dock", "昨天"),
         ),
     ),
     Comments(
         key = "comments",
         title = "评论",
         icon = "message-circle",
-        lines = listOf(
-            "林知夏评论了你的动态：这个角度真好看",
-            "Mochi 编辑部回复了你的评论",
+        items = listOf(
+            InteractionItem("comment-lin", "linzhixia", "林知夏评论了你的动态：这个角度真好看", "post-beach", "刚刚"),
+            InteractionItem("comment-mochi", "mochi", "Mochi 编辑部回复了你的评论", "post-video", "今天"),
         ),
     ),
     Likes(
         key = "likes",
         title = "赞",
         icon = "thumbs-up",
-        lines = listOf(
-            "林知夏赞了你的动态",
-            "周予安赞了你的评论",
-            "Mochi 编辑部赞了你的动态",
+        items = listOf(
+            InteractionItem("like-lin", "linzhixia", "林知夏赞了你的动态", "post-beach", "刚刚"),
+            InteractionItem("like-zhou", "zhouyuan", "周予安赞了你的评论", "post-dock", "今天"),
+            InteractionItem("like-mochi", "mochi", "Mochi 编辑部赞了你的动态", "post-video", "昨天"),
         ),
     ),
 }
@@ -1645,6 +1782,7 @@ internal fun MessagesScreen(
     onMessage: (String) -> Unit,
     onOpenChat: (String) -> Unit,
     onOpenInteraction: (String) -> Unit,
+    onOpenPost: (String) -> Unit,
 ) {
     var segment by rememberSaveable { mutableIntStateOf(0) }
     var chatQuery by rememberSaveable { mutableStateOf("") }
@@ -1720,6 +1858,12 @@ internal fun MessagesScreen(
                         MochiListSection {
                             notices.forEach { notice ->
                                 val author = notice.authorId?.let { id -> SampleUsers.firstOrNull { it.id == id } }
+                                val postId = notice.postId ?: notice.authorId?.let { authorId ->
+                                    state.social
+                                        .allPosts(state.profile.profile, state.profile.avatarPath)
+                                        .firstOrNull { it.user.id == authorId }
+                                        ?.id
+                                }
                                 MochiListRow(
                                     title = notice.title,
                                     subtitle = notice.summary,
@@ -1735,7 +1879,14 @@ internal fun MessagesScreen(
                                             )
                                         }
                                     },
-                                    onClick = { onMessage("已查看「${notice.title}」") },
+                                    onClick = {
+                                        if (postId != null) {
+                                            onOpenPost(postId)
+                                            onMessage("来自动态：${notice.title}")
+                                        } else {
+                                            onMessage("这条动态已不可用")
+                                        }
+                                    },
                                 )
                             }
                         }
@@ -1747,7 +1898,7 @@ internal fun MessagesScreen(
                         InteractionKind.entries.forEach { kind ->
                             MochiListRow(
                                 title = kind.title,
-                                subtitle = "${kind.lines.size} 条新消息",
+                                subtitle = "${kind.items.size} 条新消息",
                                 leading = {
                                     Box(
                                         modifier = Modifier
@@ -1777,36 +1928,110 @@ internal fun MessagesScreen(
                         )
                     } else {
                         MochiListSection {
-                            conversations.forEach { conversation ->
+                            val unreadCount = conversations.count { it.unread > 0 }
+                            if (unreadCount > 0) {
                                 MochiListRow(
-                                    title = conversation.user.name,
-                                    subtitle = conversation.preview,
-                                    leading = { SocialAvatar(user = conversation.user, size = 46.dp) },
-                                    titleTrailing = {
-                                        Row(
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            conversation.user.title?.let { TitleBadge(it) }
-                                            UserNameBadge(conversation.user)
-                                            UserLevelBadge(conversation.user.experience)
-                                        }
+                                    title = "全部标为已读",
+                                    subtitle = "$unreadCount 个会话有新消息",
+                                    leading = { MochiLucideIcon("check-check") },
+                                    onClick = {
+                                        state.social.markAllConversationsRead()
+                                        onMessage("已全部标为已读")
                                     },
-                                    trailing = {
-                                        Column(horizontalAlignment = Alignment.End) {
-                                            Text(
-                                                text = conversation.time,
-                                                style = MochiTheme.textStyles.footnote,
-                                                color = MochiTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                            if (conversation.unread > 0) {
-                                                Spacer(Modifier.height(4.dp))
-                                                MochiBadge(conversation.unread.toString())
-                                            }
-                                        }
-                                    },
-                                    onClick = { onOpenChat(conversation.user.id) },
                                 )
+                            }
+                            conversations.forEach { conversation ->
+                                val muted = conversation.muted
+                                MochiSwipeRow(
+                                    actions = listOf(
+                                        MochiSwipeAction(
+                                            label = if (conversation.unread > 0) "已读" else "未读",
+                                            color = MochiTheme.colorScheme.primary,
+                                            onClick = {
+                                                val read = conversation.unread > 0
+                                                state.social.setConversationRead(conversation.user.id, read)
+                                                onMessage(if (read) "已标为已读" else "已标为未读")
+                                            },
+                                            icon = { tint ->
+                                                MochiLucideIcon(if (conversation.unread > 0) "mail" else "mail-dot", tint = tint)
+                                            },
+                                        ),
+                                        MochiSwipeAction(
+                                            label = if (muted) "取消" else "免打扰",
+                                            color = MochiTheme.colorScheme.tertiary,
+                                            onClick = {
+                                                val next = state.social.toggleConversationMuted(conversation.user.id)
+                                                onMessage(if (next) "已开启免打扰" else "已关闭免打扰")
+                                            },
+                                            icon = { tint -> MochiLucideIcon("bell-off", tint = tint) },
+                                        ),
+                                    ),
+                                    leadingActions = listOf(
+                                        MochiSwipeAction(
+                                            label = if (conversation.pinned) "取消" else "置顶",
+                                            color = MochiTheme.colorScheme.secondary,
+                                            onClick = {
+                                                val next = state.social.toggleConversationPinned(conversation.user.id)
+                                                onMessage(if (next) "已置顶会话" else "已取消置顶")
+                                            },
+                                            icon = { tint -> MochiLucideIcon("pin", tint = tint) },
+                                        ),
+                                    ),
+                                ) {
+                                    MochiListRow(
+                                        title = conversation.user.name,
+                                        subtitle = conversation.preview,
+                                        leading = { SocialAvatar(user = conversation.user, size = 46.dp) },
+                                        titleTrailing = {
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                if (conversation.pinned) {
+                                                    MochiLucideIcon(
+                                                        "pin",
+                                                        style = MochiIconStyle.Filled,
+                                                        tint = MochiTheme.colorScheme.primary,
+                                                        size = 13.dp,
+                                                    )
+                                                }
+                                                if (muted) {
+                                                    MochiLucideIcon(
+                                                        "bell-off",
+                                                        style = MochiIconStyle.Filled,
+                                                        tint = MochiTheme.colorScheme.onSurfaceVariant,
+                                                        size = 13.dp,
+                                                    )
+                                                }
+                                                conversation.user.title?.let { TitleBadge(it) }
+                                                UserNameBadge(conversation.user)
+                                                UserLevelBadge(conversation.user.experience)
+                                            }
+                                        },
+                                        trailing = {
+                                            Column(horizontalAlignment = Alignment.End) {
+                                                Text(
+                                                    text = conversation.time,
+                                                    style = MochiTheme.textStyles.footnote,
+                                                    color = MochiTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                                if (conversation.unread > 0) {
+                                                    Spacer(Modifier.height(4.dp))
+                                                    MochiBadge(
+                                                        text = conversation.unread.toString(),
+                                                        color = if (muted) {
+                                                            MochiTheme.colorScheme.outline
+                                                        } else {
+                                                            MochiTheme.colorScheme.primary
+                                                        },
+                                                        contentColor = Color.White,
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        onClick = { onOpenChat(conversation.user.id) },
+                                    )
+                                }
                             }
                         }
                     }

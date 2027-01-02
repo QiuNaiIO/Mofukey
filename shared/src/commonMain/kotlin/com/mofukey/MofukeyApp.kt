@@ -48,6 +48,7 @@ import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.prominent
 
 private const val Root = "root"
+private const val SearchRoute = "search"
 private const val ThemeRoute = "me/theme"
 private const val ShopRoute = "me/shop"
 private const val SettingsRoute = "me/settings"
@@ -64,6 +65,7 @@ private const val ComposeRoute = "compose"
 private const val BoardPrefix = "board/"
 private const val BoardComposePrefix = "compose/"
 private const val ChatPrefix = "chat/"
+private const val ChatInfoPrefix = "chatinfo/"
 private const val UserPrefix = "user/"
 private const val UserInfoPrefix = "userinfo/"
 
@@ -73,13 +75,14 @@ fun MofukeyApp() {
     val crypto = LocalPlatformCrypto.current
     val state = remember { MofukeyAppState(store, crypto) }
     val settings = state.settings.settings
+    val look = remember(settings) { settings.toLook() }
     val isDark = when (settings.appearance) {
         AppearanceMode.System -> isSystemInDarkTheme()
         AppearanceMode.Light -> false
         AppearanceMode.Dark -> true
     }
 
-    MochiTheme(look = settings.look.look, isDark = isDark) {
+    MochiTheme(look = look, isDark = isDark) {
         val toast = rememberMochiToastState()
         val browser = rememberMochiBrowserState()
         val toastColors = ui.feice.mochi.basic.MochiToastDefaults.colors(
@@ -166,6 +169,13 @@ private fun MofukeyMain(
                 onMessage = { toast.show(it) },
             )
 
+            route == SearchRoute -> SearchScreen(
+                state = state,
+                onOpenProfile = { nav.push("$UserPrefix$it") },
+                onOpenPost = { nav.push("$PostPrefix$it") },
+                onOpenBoard = { nav.push("$BoardPrefix$it") },
+            )
+
             route == ThemeRoute -> ThemeScreen(
                 settingsState = state.settings,
                 onMessage = { toast.show(it) },
@@ -190,7 +200,7 @@ private fun MofukeyMain(
             route == ProfileEditRoute -> ProfileEditScreen(
                 authState = state.auth,
                 profileState = state.profile,
-                onOpenShop = { nav.push(ShopRoute) },
+                onOpenMembership = { nav.push(MembershipRoute) },
                 onMessage = { toast.show(it) },
             )
 
@@ -209,6 +219,9 @@ private fun MofukeyMain(
 
             route == MembershipRoute -> MembershipScreen(
                 profileState = state.profile,
+                accountId = state.auth.currentHandle.orEmpty().ifBlank {
+                    state.auth.currentNumericId?.toString() ?: "local"
+                },
                 onMessage = { toast.show(it) },
             )
 
@@ -254,6 +267,18 @@ private fun MofukeyMain(
                 ChatDetailScreen(
                     userId = userId,
                     state = state,
+                    onOpenInfo = { nav.push("$ChatInfoPrefix$userId") },
+                    onMessage = { toast.show(it) },
+                )
+            }
+
+            route.startsWith(ChatInfoPrefix) -> {
+                val userId = route.removePrefix(ChatInfoPrefix)
+                ChatInfoScreen(
+                    userId = userId,
+                    state = state,
+                    onOpenProfile = { nav.push("$UserPrefix$it") },
+                    onOpenTheme = { nav.push(ThemeRoute) },
                     onMessage = { toast.show(it) },
                 )
             }
@@ -305,6 +330,7 @@ private fun MofukeyMain(
                 val kind = route.removePrefix(InteractionPrefix)
                 InteractionListScreen(
                     kindKey = kind,
+                    onOpenPost = { nav.push("$PostPrefix$it") },
                     onMessage = { toast.show(it) },
                 )
             }
@@ -377,6 +403,7 @@ private fun MofukeyTabs(
                 state = state,
                 isActive = tabState.selectedIndex == index,
                 onCreatePost = { onOpen(ComposeRoute) },
+                onOpenSearch = { onOpen(SearchRoute) },
                 onOpenOfficialMessages = { onOpen(OfficialMessagesRoute) },
                 onOpenProfile = { onOpen("$UserPrefix$it") },
                 onOpenPost = { onOpen("$PostPrefix$it") },
@@ -397,6 +424,7 @@ private fun MofukeyTabs(
                 onMessage = onMessage,
                 onOpenChat = { onOpen("$ChatPrefix$it") },
                 onOpenInteraction = { onOpen("$InteractionPrefix$it") },
+                onOpenPost = { onOpen("$PostPrefix$it") },
             )
 
             MofukeyTab.Me -> MeScreen(

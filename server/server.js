@@ -4,6 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { createPayments } = require('./payments');
 
 const PORT = Number(process.env.PORT || 3000);
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
@@ -30,6 +31,7 @@ const MIME = {
 };
 
 let db = loadDb();
+const payments = createPayments({ db, saveDb, sendJson, readJson, now, newId });
 
 function loadDb() {
   const raw = fs.readFileSync(DATA_FILE, 'utf8');
@@ -38,7 +40,9 @@ function loadDb() {
     users: Array.isArray(parsed.users) ? parsed.users : [],
     posts: Array.isArray(parsed.posts) ? parsed.posts : [],
     reports: Array.isArray(parsed.reports) ? parsed.reports : [],
-    carousel: Array.isArray(parsed.carousel) ? parsed.carousel : []
+    carousel: Array.isArray(parsed.carousel) ? parsed.carousel : [],
+    orders: Array.isArray(parsed.orders) ? parsed.orders : [],
+    entitlements: Array.isArray(parsed.entitlements) ? parsed.entitlements : []
   };
 }
 
@@ -214,6 +218,10 @@ async function handleApi(req, res, url) {
     db.reports.push(report);
     saveDb();
     sendJson(res, 201, { id: report.id, status: report.status });
+    return;
+  }
+
+  if (await payments.handle(req, res, url)) {
     return;
   }
 

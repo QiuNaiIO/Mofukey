@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -39,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiBarButton
@@ -124,6 +127,7 @@ internal fun OfficialMessagesScreen(
 
 private data class MembershipPlan(
     val tier: MemberTier,
+    val productId: String,
     val title: String,
     val price: String,
     val period: String,
@@ -134,6 +138,7 @@ private data class MembershipPlan(
 private val MembershipPlans = listOf(
     MembershipPlan(
         tier = MemberTier.Monthly,
+        productId = "membership_monthly",
         title = "月度发电",
         price = "¥3",
         period = " / 月",
@@ -142,6 +147,7 @@ private val MembershipPlans = listOf(
     ),
     MembershipPlan(
         tier = MemberTier.Annual,
+        productId = "membership_annual",
         title = "年度发电",
         price = "¥68",
         period = " / 年",
@@ -153,11 +159,125 @@ private val MembershipPlans = listOf(
 @Composable
 internal fun MembershipScreen(
     profileState: MofukeyProfileState,
+    accountId: String,
     onMessage: (String) -> Unit,
 ) {
     val profile = profileState.profile
+    val backend = LocalPlatformBackend.current
+    val uriHandler = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
     var selectedPlan by remember { mutableStateOf<MembershipPlan?>(null) }
+    var pendingOrder by remember { mutableStateOf<PaymentOrderResponse?>(null) }
+    var pendingPlan by remember { mutableStateOf<MembershipPlan?>(null) }
+    var creating by remember { mutableStateOf(false) }
+    var paymentError by remember { mutableStateOf<String?>(null) }
+    var localDemoPlan by remember { mutableStateOf<MembershipPlan?>(null) }
     var cancelMembership by remember { mutableStateOf(false) }
+
+    fun completeMembership(plan: MembershipPlan) {
+        profileState.updateProfile { it.copy(membership = plan.tier) }
+        selectedPlan = null
+        pendingOrder = null
+        pendingPlan = null
+        paymentError = null
+        localDemoPlan = null
+        onMessage("已开通 ${plan.title}")
+    }
+
+    fun startPayment(plan: MembershipPlan, method: PaymentMethodOption) {
+        if (creating) return
+        val currentBackend = backend
+        if (currentBackend == null) {
+            paymentError = "支付服务未连接"
+            localDemoPlan = plan
+            return
+        }
+        scope.launch {
+            creating = true
+            paymentError = null
+            localDemoPlan = null
+            val response = runCatching {
+                currentBackend.requestPaymentOrder(
+                    PaymentOrderRequest(
+                        productId = plan.productId,
+                        method = method.id,
+                        userId = accountId,
+                        platform = "app",
+                    ),
+                )
+            }.getOrNull()
+            creating = false
+            if (response == null) {
+                paymentError = "支付服务暂时不可用"
+                localDemoPlan = plan
+                return@launch
+            }
+            if (response.error.isNotBlank()) {
+                paymentError = response.error
+                localDemoPlan = plan
+                return@launch
+            }
+            if (response.status == "paid" || response.status == "fulfilled") {
+                completeMembership(plan)
+                return@launch
+            }
+            selectedPlan = null
+            pendingOrder = response
+            pendingPlan = plan
+            val action = response.clientAction
+            val url = action?.url.orEmpty()
+            if (url.isNotBlank()) {
+                runCatching { uriHandler.openUri(url) }
+                    .onFailure { paymentError = "无法打开支付页面" }
+            }
+            onMessage(action?.text?.takeIf { it.isNotBlank() } ?: "已创建支付订单")
+        }
+    }
+
+    fun refreshPayment() {
+        val order = pendingOrder ?: return
+        val plan = pendingPlan ?: return
+        val currentBackend = backend ?: return
+        if (creating) return
+        scope.launch {
+            creating = true
+            val result = runCatching { currentBackend.refreshPaymentOrder(order) }.getOrNull()
+            creating = false
+            if (result == null) {
+                onMessage("暂时无法查询支付状态")
+                return@launch
+            }
+            if (result.error.isNotBlank()) {
+                onMessage(result.error)
+                return@launch
+            }
+            pendingOrder = result
+            if (result.status == "paid" || result.status == "fulfilled") {
+                completeMembership(plan)
+            } else {
+                onMessage("尚未到账，请完成支付后再试")
+            }
+        }
+    }
+
+    LaunchedEffect(pendingOrder?.id, pendingPlan?.productId) {
+        val order = pendingOrder ?: return@LaunchedEffect
+        val plan = pendingPlan ?: return@LaunchedEffect
+        if (order.clientAction?.type == "demo") return@LaunchedEffect
+        val currentBackend = backend ?: return@LaunchedEffect
+        while (true) {
+            delay(4_000)
+            val current = pendingOrder ?: return@LaunchedEffect
+            if (creating) continue
+            val result = runCatching { currentBackend.refreshPaymentOrder(current) }.getOrNull() ?: continue
+            if (result.error.isNotBlank()) continue
+            pendingOrder = result
+            if (result.status == "paid" || result.status == "fulfilled") {
+                completeMembership(plan)
+                return@LaunchedEffect
+            }
+        }
+    }
     MochiLazyCompactTitleScaffold(
         title = "会员",
         navigationIcon = { MochiBackButton() },
@@ -222,7 +342,7 @@ internal fun MembershipScreen(
         item {
             MochiListSection(
                 header = "选择支持方式",
-                footer = "当前为本地订阅流程；发起真实支付前会由后台订单接口处理。",
+                footer = "支付方式由后台订单接口创建，支持微信支付、支付宝和银行卡；未部署支付后台时可以显式选择本地演示开通。",
             ) {
                 MembershipPlans.forEach { plan ->
                     val active = profile.membership == plan.tier
@@ -266,21 +386,116 @@ internal fun MembershipScreen(
     selectedPlan?.let { plan ->
         MochiDialog(
             visible = true,
-            onDismissRequest = { selectedPlan = null },
-            title = "确认订阅",
-            message = "将开通 ${plan.title}：${plan.price}${plan.period}。当前为本地演示订单，真实支付将在后台接入后发起。",
-            actions = persistentListOf(
-                MochiDialogAction("再想想", MochiDialogActionRole.Cancel),
-                MochiDialogAction(
-                    label = if (profile.membership == plan.tier) "续订" else "确认订阅",
-                    role = MochiDialogActionRole.Primary,
-                ) {
-                    profileState.updateProfile { it.copy(membership = plan.tier) }
+            onDismissRequest = {
+                if (!creating) {
                     selectedPlan = null
-                    onMessage("已开通 ${plan.title}")
+                    paymentError = null
+                    localDemoPlan = null
+                }
+            },
+            title = "选择支付方式",
+            message = "将开通 ${plan.title}：${plan.price}${plan.period}。支付结果由后台订单确认。",
+            content = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (creating) {
+                        Text(
+                            text = "正在创建支付订单…",
+                            style = MochiTheme.textStyles.footnote,
+                            color = MochiTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    paymentError?.let { error ->
+                        Text(
+                            text = error,
+                            style = MochiTheme.textStyles.footnote,
+                            color = MochiTheme.colorScheme.error,
+                        )
+                    }
+                    MochiListSection {
+                        PaymentMethodOption.entries.forEach { method ->
+                            MochiListRow(
+                                title = method.label,
+                                subtitle = method.hint,
+                                leading = { MochiLucideIcon(method.icon) },
+                                chevron = true,
+                                enabled = !creating,
+                                onClick = { startPayment(plan, method) },
+                            )
+                        }
+                        if (localDemoPlan == plan) {
+                            MochiListRow(
+                                title = "本地演示开通",
+                                subtitle = "支付后台不可用时，仅用于本地验证会员流程",
+                                leading = { MochiLucideIcon("play") },
+                                chevron = true,
+                                enabled = !creating,
+                                onClick = { completeMembership(plan) },
+                            )
+                        }
+                    }
+                }
+            },
+            actions = persistentListOf(
+                MochiDialogAction("关闭", MochiDialogActionRole.Cancel) {
+                    if (!creating) {
+                        selectedPlan = null
+                        paymentError = null
+                        localDemoPlan = null
+                    }
                 },
             ),
         )
+    }
+
+    pendingOrder?.let { order ->
+        val plan = pendingPlan
+        if (plan != null) {
+            val demo = order.clientAction?.type == "demo"
+            val method = PaymentMethodOption.entries.firstOrNull { it.id == order.method }?.label ?: order.method
+            MochiDialog(
+                visible = true,
+                onDismissRequest = {
+                    if (!creating) {
+                        pendingOrder = null
+                        pendingPlan = null
+                    }
+                },
+                title = if (demo) "演示支付" else "等待支付",
+                message = if (demo) {
+                    order.clientAction?.text ?: "当前为演示支付。"
+                } else {
+                    "请完成支付后返回应用。支付结果确认前请不要关闭订单。"
+                },
+                content = {
+                    MochiListSection {
+                        MochiListRow(
+                            title = "支付方式",
+                            value = method,
+                            leading = { MochiLucideIcon("credit-card") },
+                        )
+                        MochiListRow(
+                            title = "订单号",
+                            value = order.id,
+                            leading = { MochiLucideIcon("receipt") },
+                        )
+                    }
+                },
+                actions = persistentListOf(
+                    MochiDialogAction("关闭", MochiDialogActionRole.Cancel) {
+                        if (!creating) {
+                            pendingOrder = null
+                            pendingPlan = null
+                        }
+                    },
+                    MochiDialogAction(
+                        label = if (demo) "模拟支付成功" else "我已支付",
+                        role = MochiDialogActionRole.Primary,
+                    ) {
+                        refreshPayment()
+                    },
+                ),
+            )
+        }
     }
 
     if (cancelMembership) {
@@ -1014,6 +1229,7 @@ internal fun UserLevelCard(experience: Int) {
 internal fun InteractionListScreen(
     kindKey: String,
     onMessage: (String) -> Unit,
+    onOpenPost: (String) -> Unit,
 ) {
     val kind = InteractionKind.entries.firstOrNull { it.key == kindKey }
     MochiLazyCompactTitleScaffold(
@@ -1031,10 +1247,10 @@ internal fun InteractionListScreen(
         } else {
             item {
                 MochiListSection(header = kind.title) {
-                    kind.lines.forEachIndexed { index, line ->
+                    kind.items.forEach { item ->
                         MochiListRow(
-                            title = line,
-                            subtitle = if (index == 0) "刚刚" else "今天",
+                            title = item.text,
+                            subtitle = item.timeLabel,
                             leading = {
                                 Box(
                                     modifier = Modifier
@@ -1050,7 +1266,10 @@ internal fun InteractionListScreen(
                                     )
                                 }
                             },
-                            onClick = { onMessage("已查看互动消息") },
+                            onClick = {
+                                onOpenPost(item.postId)
+                                onMessage("来自${kind.title}：${item.text}")
+                            },
                         )
                     }
                 }

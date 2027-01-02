@@ -4,15 +4,30 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.dp
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import ui.feice.mochi.ios.Ios
 import ui.feice.mochi.m3.Material
+import ui.feice.mochi.m3.M3ControlStyle
 import ui.feice.mochi.nothing.Nothing
+import ui.feice.mochi.theme.MochiGlass
+import ui.feice.mochi.theme.MochiGlassStyle
+import ui.feice.mochi.theme.MochiGraphics
+import ui.feice.mochi.theme.MochiGraphicsLevel
+import ui.feice.mochi.theme.MochiListStyle
 import ui.feice.mochi.theme.MochiLook
+import ui.feice.mochi.theme.MochiLookColors
 import ui.feice.mochi.theme.MochiLooks
+import ui.feice.mochi.theme.MochiTopBarStyle
+import ui.feice.mochi.theme.defaultTextStyles
+import ui.feice.mochi.theme.withSerifDisplay
 
 enum class AppearanceMode { System, Light, Dark }
+
+private const val DefaultGlassTintArgb = 0xFF0A84FF.toInt()
 
 enum class MofukeyThemePreset(val label: String) {
     Mochi("Mochi"),
@@ -53,6 +68,23 @@ fun normalizedTabOrder(order: List<String>): List<String> {
 data class MofukeyThemeSettings(
     val look: MofukeyThemePreset = MofukeyThemePreset.Mochi,
     val appearance: AppearanceMode = AppearanceMode.System,
+    val pureBlackDark: Boolean? = null,
+    val tonalSurfaces: Boolean? = null,
+    val listStyle: MochiListStyle? = null,
+    val m3Controls: Boolean? = null,
+    val serifDisplay: Boolean = false,
+    val glassEnabled: Boolean? = null,
+    val glassStyle: MochiGlassStyle? = null,
+    val glassAdaptive: Boolean? = null,
+    val glassTintEnabled: Boolean? = null,
+    val glassTintArgb: Int? = null,
+    val glassSpacing: Float? = null,
+    val scrollEdgeEnabled: Boolean? = null,
+    val scrollEdgeStyle: MochiTopBarStyle? = null,
+    val graphicsLevel: MochiGraphicsLevel = MochiGraphicsLevel.High,
+    val glslEnabled: Boolean = true,
+    val forceGlsl: Boolean = false,
+    val legacyFullLiquidGlass: Boolean = false,
     val tabLabelMode: TabLabelMode = TabLabelMode.All,
     val tabAdaptiveNavigation: Boolean = true,
     val tabFloatingRail: Boolean = false,
@@ -63,10 +95,94 @@ data class MofukeyThemeSettings(
     val tabCompact: Boolean = false,
 )
 
+fun MofukeyThemeSettings.selectLook(value: MofukeyThemePreset): MofukeyThemeSettings = copy(
+    look = value,
+    pureBlackDark = null,
+    tonalSurfaces = null,
+    listStyle = null,
+    m3Controls = null,
+    serifDisplay = false,
+    glassEnabled = null,
+    glassStyle = null,
+    glassAdaptive = null,
+    glassTintEnabled = null,
+    glassTintArgb = null,
+    glassSpacing = null,
+    scrollEdgeEnabled = null,
+    scrollEdgeStyle = null,
+)
+
+val MofukeyThemeSettings.effectivePureBlackDark: Boolean
+    get() = pureBlackDark ?: look.look.pureBlackDark ?: (look == MofukeyThemePreset.Ios)
+
+val MofukeyThemeSettings.effectiveListStyle: MochiListStyle
+    get() = listStyle ?: look.look.lists
+
+val MofukeyThemeSettings.effectiveTonalSurfaces: Boolean
+    get() = tonalSurfaces ?: look.look.colors.tonalSurfaces
+
+val MofukeyThemeSettings.effectiveM3Controls: Boolean
+    get() = m3Controls ?: (look.look.controls != null)
+
+val MofukeyThemeSettings.effectiveGlassEnabled: Boolean
+    get() = glassEnabled ?: (look.look.glass != null)
+
+val MofukeyThemeSettings.effectiveGlassStyle: MochiGlassStyle
+    get() = glassStyle ?: look.look.glass?.style ?: MochiGlassStyle.Regular
+
+val MofukeyThemeSettings.effectiveGlassAdaptive: Boolean
+    get() = glassAdaptive ?: look.look.glass?.adaptive ?: true
+
+val MofukeyThemeSettings.effectiveGlassTintEnabled: Boolean
+    get() = glassTintEnabled ?: (look.look.glass?.tint != null)
+
+val MofukeyThemeSettings.effectiveGlassTintArgb: Int
+    get() = glassTintArgb ?: look.look.glass?.tint?.toArgb() ?: DefaultGlassTintArgb
+
+val MofukeyThemeSettings.effectiveGlassSpacing: Float
+    get() = glassSpacing ?: look.look.glass?.spacing?.value ?: 8f
+
+val MofukeyThemeSettings.effectiveScrollEdgeEnabled: Boolean
+    get() = scrollEdgeEnabled ?: (look.look.topBar != null)
+
+val MofukeyThemeSettings.effectiveScrollEdgeStyle: MochiTopBarStyle
+    get() = scrollEdgeStyle ?: look.look.topBar ?: MochiTopBarStyle.Frosted
+
+fun MofukeyThemeSettings.toLook(): MochiLook {
+    val base = look.look
+    val customGlass = if (effectiveGlassEnabled) {
+        MochiGlass(
+            style = effectiveGlassStyle,
+            tint = if (effectiveGlassTintEnabled) Color(effectiveGlassTintArgb) else null,
+            adaptive = effectiveGlassAdaptive,
+            spacing = effectiveGlassSpacing.dp,
+        )
+    } else {
+        null
+    }
+    return base.customize {
+        pureBlackDark = this@toLook.pureBlackDark
+        if (look == MofukeyThemePreset.Mochi || look == MofukeyThemePreset.Material) {
+            colors = MochiLookColors.wallpaper(tonalSurfaces = effectiveTonalSurfaces)
+        }
+        if (serifDisplay) {
+            textStyles = defaultTextStyles().withSerifDisplay()
+        }
+        lists = effectiveListStyle
+        controls = if (effectiveM3Controls) M3ControlStyle else null
+        this.glass = customGlass
+        topBar = if (effectiveScrollEdgeEnabled) effectiveScrollEdgeStyle else null
+    }
+}
+
 @Stable
 class MofukeySettingsState(private val store: KeyValueStore) {
     var settings by mutableStateOf(store.readThemeSettings())
         private set
+
+    init {
+        applyGraphics(settings)
+    }
 
     fun update(
         persist: Boolean = true,
@@ -75,6 +191,7 @@ class MofukeySettingsState(private val store: KeyValueStore) {
         val next = transform(settings)
         if (next == settings) return
         settings = next
+        applyGraphics(next)
         if (persist) store.writeThemeSettings(next)
     }
 
@@ -84,6 +201,13 @@ class MofukeySettingsState(private val store: KeyValueStore) {
 
     fun reset() {
         update { MofukeyThemeSettings() }
+    }
+
+    private fun applyGraphics(value: MofukeyThemeSettings) {
+        MochiGraphics.level = value.graphicsLevel
+        MochiGraphics.glslEnabled = value.glslEnabled
+        MochiGraphics.forceGlsl = value.forceGlsl
+        MochiGraphics.legacyFullLiquidGlass = value.legacyFullLiquidGlass
     }
 
 }
@@ -207,6 +331,23 @@ private fun KeyValueStore.readThemeSettings(): MofukeyThemeSettings {
     return MofukeyThemeSettings(
         look = enumValue(KEY_THEME_LOOK, defaults.look),
         appearance = appearance,
+        pureBlackDark = getOptionalBoolean(KEY_THEME_PURE_BLACK),
+        tonalSurfaces = getOptionalBoolean(KEY_THEME_TONAL_SURFACES),
+        listStyle = optionalEnum(KEY_THEME_LIST_STYLE),
+        m3Controls = getOptionalBoolean(KEY_THEME_M3_CONTROLS),
+        serifDisplay = getBoolean(KEY_THEME_SERIF, defaults.serifDisplay),
+        glassEnabled = getOptionalBoolean(KEY_THEME_GLASS_ENABLED),
+        glassStyle = optionalEnum(KEY_THEME_GLASS_STYLE),
+        glassAdaptive = getOptionalBoolean(KEY_THEME_GLASS_ADAPTIVE),
+        glassTintEnabled = getOptionalBoolean(KEY_THEME_GLASS_TINT_ENABLED),
+        glassTintArgb = getInt(KEY_THEME_GLASS_TINT, Int.MIN_VALUE).takeUnless { it == Int.MIN_VALUE },
+        glassSpacing = getFloat(KEY_THEME_GLASS_SPACING, -1f).takeUnless { it < 0f },
+        scrollEdgeEnabled = getOptionalBoolean(KEY_THEME_SCROLL_EDGE_ENABLED),
+        scrollEdgeStyle = optionalEnum(KEY_THEME_SCROLL_EDGE_STYLE),
+        graphicsLevel = enumValue(KEY_GRAPHICS_LEVEL, defaults.graphicsLevel),
+        glslEnabled = getBoolean(KEY_GLSL_ENABLED, defaults.glslEnabled),
+        forceGlsl = getBoolean(KEY_FORCE_GLSL, defaults.forceGlsl),
+        legacyFullLiquidGlass = getBoolean(KEY_LEGACY_FULL_GLASS, defaults.legacyFullLiquidGlass),
         tabLabelMode = enumValue(KEY_TAB_LABEL_MODE, defaults.tabLabelMode),
         tabAdaptiveNavigation = getBoolean(KEY_TAB_ADAPTIVE, defaults.tabAdaptiveNavigation),
         tabFloatingRail = getBoolean(KEY_TAB_FLOATING_RAIL, defaults.tabFloatingRail),
@@ -225,6 +366,23 @@ private fun KeyValueStore.readThemeSettings(): MofukeyThemeSettings {
 private fun KeyValueStore.writeThemeSettings(value: MofukeyThemeSettings) {
     putString(KEY_THEME_LOOK, value.look.name)
     putString(KEY_APPEARANCE, value.appearance.name)
+    putOptionalBoolean(KEY_THEME_PURE_BLACK, value.pureBlackDark)
+    putOptionalBoolean(KEY_THEME_TONAL_SURFACES, value.tonalSurfaces)
+    putOptional(KEY_THEME_LIST_STYLE, value.listStyle?.name)
+    putOptionalBoolean(KEY_THEME_M3_CONTROLS, value.m3Controls)
+    putBoolean(KEY_THEME_SERIF, value.serifDisplay)
+    putOptionalBoolean(KEY_THEME_GLASS_ENABLED, value.glassEnabled)
+    putOptional(KEY_THEME_GLASS_STYLE, value.glassStyle?.name)
+    putOptionalBoolean(KEY_THEME_GLASS_ADAPTIVE, value.glassAdaptive)
+    putOptionalBoolean(KEY_THEME_GLASS_TINT_ENABLED, value.glassTintEnabled)
+    putOptionalInt(KEY_THEME_GLASS_TINT, value.glassTintArgb)
+    putOptionalFloat(KEY_THEME_GLASS_SPACING, value.glassSpacing)
+    putOptionalBoolean(KEY_THEME_SCROLL_EDGE_ENABLED, value.scrollEdgeEnabled)
+    putOptional(KEY_THEME_SCROLL_EDGE_STYLE, value.scrollEdgeStyle?.name)
+    putString(KEY_GRAPHICS_LEVEL, value.graphicsLevel.name)
+    putBoolean(KEY_GLSL_ENABLED, value.glslEnabled)
+    putBoolean(KEY_FORCE_GLSL, value.forceGlsl)
+    putBoolean(KEY_LEGACY_FULL_GLASS, value.legacyFullLiquidGlass)
     putString(KEY_TAB_LABEL_MODE, value.tabLabelMode.name)
     putBoolean(KEY_TAB_ADAPTIVE, value.tabAdaptiveNavigation)
     putBoolean(KEY_TAB_FLOATING_RAIL, value.tabFloatingRail)
@@ -233,6 +391,32 @@ private fun KeyValueStore.writeThemeSettings(value: MofukeyThemeSettings) {
     putBoolean(KEY_TAB_MOTION, value.tabMotionEnabled)
     putString(KEY_TAB_ORDER, value.tabOrder.joinToString(","))
     putBoolean(KEY_TAB_COMPACT, value.tabCompact)
+}
+
+private fun KeyValueStore.getOptionalBoolean(key: String): Boolean? =
+    when (getInt(key, -1)) {
+        1 -> true
+        0 -> false
+        else -> null
+    }
+
+private inline fun <reified T : Enum<T>> KeyValueStore.optionalEnum(key: String): T? =
+    getString(key, null)?.let { stored -> enumValues<T>().firstOrNull { it.name == stored } }
+
+private fun KeyValueStore.putOptional(key: String, value: String?) {
+    if (value == null) remove(key) else putString(key, value)
+}
+
+private fun KeyValueStore.putOptionalBoolean(key: String, value: Boolean?) {
+    if (value == null) remove(key) else putInt(key, if (value) 1 else 0)
+}
+
+private fun KeyValueStore.putOptionalInt(key: String, value: Int?) {
+    if (value == null) remove(key) else putInt(key, value)
+}
+
+private fun KeyValueStore.putOptionalFloat(key: String, value: Float?) {
+    if (value == null) remove(key) else putFloat(key, value)
 }
 
 private fun KeyValueStore.readProfile(): MofukeyProfile {
@@ -283,6 +467,19 @@ private inline fun <reified T : Enum<T>> KeyValueStore.enumValue(key: String, fa
 private const val KEY_COLOR_SCHEME_MODE = "color_scheme_mode"
 private const val KEY_THEME_LOOK = "theme_look"
 private const val KEY_APPEARANCE = "appearance_mode"
+private const val KEY_THEME_PURE_BLACK = "theme_pure_black"
+private const val KEY_THEME_TONAL_SURFACES = "theme_tonal_surfaces"
+private const val KEY_THEME_LIST_STYLE = "theme_list_style"
+private const val KEY_THEME_M3_CONTROLS = "theme_m3_controls"
+private const val KEY_THEME_SERIF = "theme_serif_display"
+private const val KEY_THEME_GLASS_ENABLED = "theme_glass_enabled"
+private const val KEY_THEME_GLASS_STYLE = "theme_glass_style"
+private const val KEY_THEME_GLASS_ADAPTIVE = "theme_glass_adaptive"
+private const val KEY_THEME_GLASS_TINT_ENABLED = "theme_glass_tint_enabled"
+private const val KEY_THEME_GLASS_TINT = "theme_glass_tint"
+private const val KEY_THEME_GLASS_SPACING = "theme_glass_spacing"
+private const val KEY_THEME_SCROLL_EDGE_ENABLED = "theme_scroll_edge_enabled"
+private const val KEY_THEME_SCROLL_EDGE_STYLE = "theme_scroll_edge_style"
 private const val KEY_COLOR = "key_color"
 private const val KEY_PALETTE_STYLE = "palette_style"
 private const val KEY_CONTRAST = "contrast_level"

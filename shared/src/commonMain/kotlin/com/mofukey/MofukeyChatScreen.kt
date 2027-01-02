@@ -1,15 +1,19 @@
 package com.mofukey
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,7 +35,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -39,6 +45,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.delay
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiChipGroup
 import ui.feice.mochi.basic.MochiComposerBar
 import ui.feice.mochi.basic.MochiComposerIconButton
@@ -49,21 +56,143 @@ import ui.feice.mochi.basic.MochiMessageBubble
 import ui.feice.mochi.basic.MochiMessageBubbleDefaults
 import ui.feice.mochi.basic.MochiMessagePosition
 import ui.feice.mochi.basic.MochiMessageRow
+import ui.feice.mochi.basic.MochiReactionBar
+import ui.feice.mochi.basic.MochiReactionItem
 import ui.feice.mochi.basic.MochiRemovableChip
 import ui.feice.mochi.basic.MochiToolbarScaffold
+import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.basic.Text
+import ui.feice.mochi.effect.scroll.mochiScrollIndicator
 import ui.feice.mochi.icons.MochiLucideIcon
+import ui.feice.mochi.icons.MochiIconStyle
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
+import ui.feice.mochi.list.withMochiItemAnimation
 import ui.feice.mochi.navigation.MochiBackButton
+import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
 import ui.feice.mochi.navigation.MochiTitleBar
 import ui.feice.mochi.shape.MochiRoundedRectangle
+import ui.feice.mochi.shape.MochiCapsule
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.theme.emphasized
 import ui.feice.mochi.theme.LocalContentColor
+
+@Composable
+internal fun ChatInfoScreen(
+    userId: String,
+    state: MofukeyAppState,
+    onOpenProfile: (String) -> Unit,
+    onOpenTheme: () -> Unit,
+    onMessage: (String) -> Unit,
+) {
+    val user = SampleUsers.firstOrNull { it.id == userId }
+    if (user == null) {
+        MochiLazyCompactTitleScaffold(
+            title = "聊天信息",
+            navigationIcon = { MochiBackButton() },
+        ) {
+            item {
+                Text(
+                    text = "找不到这个聊天对象。",
+                    modifier = Modifier.padding(24.dp),
+                )
+            }
+        }
+        return
+    }
+
+    val muted = user.id in state.social.memory.mutedChats
+    val pinned = user.id in state.social.memory.pinnedChats
+    val messages = state.social.chatMessages(user.id)
+    val mediaCount = messages.sumOf { message ->
+        message.attachments.count { it.kind == ResourceKind.Image || it.kind == ResourceKind.Video }
+    }
+
+    MochiLazyCompactTitleScaffold(
+        title = "聊天信息",
+        navigationIcon = { MochiBackButton() },
+        contentSpacing = 16.dp,
+    ) {
+        item {
+            MochiListSection {
+                MochiListRow(
+                    title = user.name,
+                    subtitle = "@${user.handle}",
+                    leading = { SocialAvatar(user = user, size = 52.dp) },
+                    chevron = true,
+                    onClick = { onOpenProfile(user.id) },
+                )
+            }
+        }
+        item {
+            MochiListSection(header = "聊天设置") {
+                MochiListRow(
+                    title = "免打扰",
+                    subtitle = if (muted) "已开启" else "关闭",
+                    leading = { MochiLucideIcon("bell-off") },
+                    trailing = {
+                        MochiSwitch(
+                            checked = muted,
+                            onCheckedChange = {
+                                val next = state.social.toggleConversationMuted(user.id)
+                                onMessage(if (next) "已开启免打扰" else "已关闭免打扰")
+                            },
+                        )
+                    },
+                )
+                MochiListRow(
+                    title = "置顶聊天",
+                    subtitle = if (pinned) "已置顶" else "未置顶",
+                    leading = { MochiLucideIcon("pin") },
+                    trailing = {
+                        MochiSwitch(
+                            checked = pinned,
+                            onCheckedChange = {
+                                val next = state.social.toggleConversationPinned(user.id)
+                                onMessage(if (next) "已置顶会话" else "已取消置顶")
+                            },
+                        )
+                    },
+                )
+            }
+        }
+        item {
+            MochiListSection(header = "聊天内容") {
+                MochiListRow(
+                    title = "消息",
+                    subtitle = "共 ${messages.size} 条",
+                    leading = { MochiLucideIcon("message-circle") },
+                )
+                MochiListRow(
+                    title = "图片与视频",
+                    subtitle = if (mediaCount == 0) "暂无图片或视频" else "$mediaCount 项",
+                    leading = { MochiLucideIcon("images") },
+                )
+            }
+        }
+        item {
+            MochiListSection(
+                header = "聊天外观",
+                footer = "聊天背景和气泡由当前组件库主题统一提供。",
+            ) {
+                MochiListRow(
+                    title = "聊天背景与气泡",
+                    subtitle = "跟随当前组件库主题",
+                    leading = { MochiLucideIcon("palette") },
+                    chevron = true,
+                    onClick = onOpenTheme,
+                )
+            }
+        }
+    }
+}
 
 @Composable
 internal fun ChatDetailScreen(
     userId: String,
     state: MofukeyAppState,
+    onOpenInfo: () -> Unit,
     onMessage: (String) -> Unit,
 ) {
     val user = SampleUsers.firstOrNull { it.id == userId }
@@ -95,11 +224,10 @@ internal fun ChatDetailScreen(
     val resourcePicker = LocalPlatformResourcePicker.current
     val voiceRecorder = LocalPlatformVoiceRecorder.current
     val messages = state.social.chatMessages(user.id)
-    val myAvatar = rememberProfileImage(state.profile.avatarPath)
-    val myName = state.profile.profile.displayName
     val listState = rememberLazyListState()
     val attachmentSequence = remember { intArrayOf(0) }
     val clipboard = LocalClipboardManager.current
+    val swipeThreshold = with(LocalDensity.current) { 72.dp.toPx() }
 
     fun addAttachment(result: ResourcePickResult) {
         when (result) {
@@ -182,6 +310,7 @@ internal fun ChatDetailScreen(
 
     MochiToolbarScaffold(
         modifier = Modifier.fillMaxSize(),
+        background = MochiTheme.colorScheme.surfaceContainer,
         toolbar = {
             MochiComposerBar(
                 value = draft,
@@ -264,17 +393,43 @@ internal fun ChatDetailScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MochiDefaults.groupedBackground()),
+                .background(MochiTheme.colorScheme.surfaceContainer),
         ) {
             MochiTitleBar(
                 title = user.name,
                 navigationIcon = { MochiBackButton() },
+                background = MochiTheme.colorScheme.surfaceContainer,
+                actions = {
+                    MochiBarIconButton(
+                        onClick = onOpenInfo,
+                        navId = "chat.info",
+                        contentKey = "info",
+                    ) {
+                        MochiLucideIcon("info", size = 22.dp, contentDescription = "聊天信息")
+                    }
+                },
             )
             LazyColumn(
                 state = listState,
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .mochiScrollIndicator(listState)
+                    .pointerInput(userId, onOpenInfo) {
+                        var dragged = 0f
+                        detectHorizontalDragGestures(
+                            onDragStart = { dragged = 0f },
+                            onHorizontalDrag = { change, amount ->
+                                dragged += amount
+                                change.consume()
+                            },
+                            onDragEnd = {
+                                if (dragged <= -swipeThreshold) onOpenInfo()
+                                dragged = 0f
+                            },
+                            onDragCancel = { dragged = 0f },
+                        )
+                    },
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     top = 12.dp,
@@ -283,7 +438,8 @@ internal fun ChatDetailScreen(
                 ),
                 verticalArrangement = Arrangement.Top,
             ) {
-                items(messages.size, key = { messages[it].id }) { index ->
+                with(withMochiItemAnimation()) {
+                    items(messages.size, key = { messages[it].id }) { index ->
                     val message = messages[index]
                     val position = MochiMessagePosition.of(
                         joinsPrevious = index > 0 && messages[index - 1].outgoing == message.outgoing,
@@ -294,14 +450,17 @@ internal fun ChatDetailScreen(
                         message = message,
                         position = position,
                         user = user,
-                        myAvatar = myAvatar,
-                        myName = myName,
+                        status = if (message.id == messages.lastOrNull { it.outgoing }?.id) "已读" else null,
                         onReply = { replyingTo = message },
                         onCopy = {
                             clipboard.setText(AnnotatedString(chatMessageCopyText(message)))
                             onMessage("已复制消息")
                         },
+                        onReaction = { reaction ->
+                            state.social.setMessageReaction(user.id, message.id, reaction)
+                        },
                     )
+                    }
                 }
             }
         }
@@ -328,10 +487,10 @@ private fun ChatMessageWithMenu(
     message: ChatMessage,
     position: MochiMessagePosition,
     user: SocialUser,
-    myAvatar: ImageBitmap?,
-    myName: String,
+    status: String?,
     onReply: () -> Unit,
     onCopy: () -> Unit,
+    onReaction: (Int) -> Unit,
 ) {
     val items = persistentListOf(
         MochiItem(
@@ -345,54 +504,81 @@ private fun ChatMessageWithMenu(
             onClick = onCopy,
         ),
     )
-    val status = buildString {
-        append(message.timeLabel)
-        if (message.outgoing) append(" · 已读")
+    val cs = MochiTheme.colorScheme
+    val reactions = remember(cs) {
+        persistentListOf(
+            MochiReactionItem(
+                id = "heart",
+                contentDescription = "爱心",
+            ) { selected ->
+                MochiLucideIcon(
+                    "heart",
+                    style = if (selected) MochiIconStyle.Filled else MochiIconStyle.Outline,
+                    tint = if (selected) cs.error else LocalContentColor.current,
+                    size = 20.dp,
+                )
+            },
+            MochiReactionItem(
+                id = "like",
+                contentDescription = "赞同",
+            ) { selected ->
+                MochiLucideIcon(
+                    "thumbs-up",
+                    style = if (selected) MochiIconStyle.Filled else MochiIconStyle.Outline,
+                    tint = if (selected) cs.primary else LocalContentColor.current,
+                    size = 20.dp,
+                )
+            },
+            MochiReactionItem(
+                id = "smile",
+                contentDescription = "微笑",
+            ) { selected ->
+                MochiLucideIcon(
+                    "face-slightly-smiling",
+                    style = if (selected) MochiIconStyle.Filled else MochiIconStyle.Outline,
+                    tint = if (selected) cs.tertiary else LocalContentColor.current,
+                    size = 20.dp,
+                )
+            },
+            MochiReactionItem(
+                id = "flame",
+                contentDescription = "强调",
+            ) { selected ->
+                MochiLucideIcon(
+                    "flame",
+                    style = if (selected) MochiIconStyle.Filled else MochiIconStyle.Outline,
+                    tint = if (selected) cs.secondary else LocalContentColor.current,
+                    size = 20.dp,
+                )
+            },
+        )
     }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Bottom,
+    MochiMessageRow(
+        outgoing = message.outgoing,
+        position = position,
+        status = status,
     ) {
-        if (!message.outgoing) {
-            SocialAvatar(user = user, size = 34.dp)
-            Spacer(Modifier.width(6.dp))
-        }
-        MochiMessageRow(
-            outgoing = message.outgoing,
-            modifier = Modifier.weight(1f),
-            position = position,
-            status = status,
+        MochiContextMenu(
+            items = items,
+            shape = MochiMessageBubbleDefaults.shape(message.outgoing, position),
+            cornerRadius = 20.dp,
+            accessory = { close ->
+                MochiReactionBar(
+                    items = reactions,
+                    selectedIndex = message.reactionIndex,
+                    onSelect = { index ->
+                        onReaction(index)
+                        close()
+                    },
+                )
+            },
         ) {
-            MochiContextMenu(
-                items = items,
-                shape = MochiMessageBubbleDefaults.shape(message.outgoing, position),
-                previewCornerRadius = 22.dp,
-                preview = {
-                    MochiMessageBubble(
-                        outgoing = message.outgoing,
-                        position = position,
-                    ) {
-                        ChatBubbleContent(message)
-                    }
-                },
+            MochiMessageBubble(
+                outgoing = message.outgoing,
+                position = position,
             ) {
-                MochiMessageBubble(
-                    outgoing = message.outgoing,
-                    position = position,
-                ) {
-                    ChatBubbleContent(message)
-                }
+                ChatBubbleContent(message, user.name)
             }
-        }
-        if (message.outgoing) {
-            Spacer(Modifier.width(6.dp))
-            MofukeyAvatar(
-                size = 34.dp,
-                image = myAvatar,
-                imageKey = if (myAvatar == null) "user_avatar" else null,
-                initial = myName,
-                contentDescription = "我的头像",
-            )
         }
     }
 }
@@ -410,31 +596,55 @@ private fun ResourceChoice(icon: String, label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ChatBubbleContent(message: ChatMessage) {
+private fun ChatBubbleContent(message: ChatMessage, senderName: String) {
     val contentColor = LocalContentColor.current
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val subFg = contentColor.copy(alpha = 0.72f)
+    val quoteShape = remember { MochiRoundedRectangle(10.dp) }
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        if (!message.outgoing) {
+            Text(
+                text = senderName,
+                style = MochiTheme.textStyles.labelSmall.emphasized(),
+                color = MochiTheme.colorScheme.primary,
+                maxLines = 1,
+            )
+        }
         if (!message.replyToText.isNullOrBlank()) {
-            Column(
+            Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(MochiRoundedRectangle(10.dp))
-                    .background(contentColor.copy(alpha = 0.10f))
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                    .height(IntrinsicSize.Min)
+                    .background(
+                        if (message.outgoing) contentColor.copy(alpha = 0.12f) else MochiDefaults.fill(),
+                        quoteShape,
+                    )
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(
-                    text = "回复 ${message.replyToSender.orEmpty()}",
-                    style = MochiTheme.textStyles.labelSmall,
-                    color = contentColor.copy(alpha = 0.76f),
+                Spacer(
+                    Modifier
+                        .width(2.5.dp)
+                        .fillMaxHeight()
+                        .background(contentColor, MochiCapsule),
                 )
-                Text(
-                    text = message.replyToText,
-                    style = MochiTheme.textStyles.footnote,
-                    color = contentColor,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Column {
+                    Text(
+                        text = message.replyToSender.orEmpty(),
+                        style = MochiTheme.textStyles.labelSmall.emphasized(),
+                        color = contentColor,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = message.replyToText.orEmpty(),
+                        style = MochiTheme.textStyles.labelSmall,
+                        color = subFg,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
+        }
+        message.attachments.forEach { attachment ->
+            ChatAttachmentView(attachment)
         }
         if (message.text.isNotBlank()) {
             Text(
@@ -442,9 +652,6 @@ private fun ChatBubbleContent(message: ChatMessage) {
                 style = MochiTheme.textStyles.body,
                 color = contentColor,
             )
-        }
-        message.attachments.forEach { attachment ->
-            ChatAttachmentView(attachment)
         }
     }
 }
